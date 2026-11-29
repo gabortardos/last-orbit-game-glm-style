@@ -31,7 +31,7 @@ describe('V1 deck (approved design port)', () => {
     const html = renderToString(
       <GameView game={g} viewer={g.activePlayer} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
-    for (const s of ['table v1', 'YOUR HAND', 'lo-hand', 'hand-tile', 'End turn · draw', 'FLIGHT LOG', 'CAPTAINS', 'SYSTEMS', 'Sun Fury', 'Your command', 'lo-hud hudstrip', 'lo-nav-shell']) {
+    for (const s of ['table v1', 'YOUR HAND', 'lo-hand', 'hand-tile', 'End turn · draw', 'lo-consistency logpanel', 'lo-panel-title', 'lo-log-line', 'CAPTAINS', 'SYSTEMS', 'Sun Fury', 'Your command', 'lo-hud hudstrip', 'lo-nav-shell']) {
       expect(html).toContain(s);
     }
     expect(html).toContain('LO-CAPT-EARTH-AVATAR-V1.webp'); // fleet captain avatar in the rail
@@ -68,7 +68,7 @@ describe('V1 deck (approved design port)', () => {
     const html = renderToString(
       <Modals game={s} dispatch={noop} report={null} onNewGame={noop} viewer={target} humans={[0, 1, 2, 3]} />,
     );
-    for (const c of ['overlay react', 'modal reaction', 'reactcopy', 'outcome', 'Override', 'Let it happen']) {
+    for (const c of ['lo-reaction', 'rx-outcome', 'rx-row', 'Override', 'Let it happen']) {
       expect(html).toContain(c);
     }
   });
@@ -78,13 +78,13 @@ describe('V1 deck (approved design port)', () => {
     const report: MatchReport = matchReport(g);
     // Defeat: nobody wins → the muted, non-gold variant
     const defeat = renderToString(<Ceremony game={g} report={report} onNewGame={noop} />);
-    for (const s of ['overlay ceremony', 'ceremony-board defeat', 'defeatline', 'kicker', 'ceremstats', 'ceremstat', 'Export metrics JSON']) {
+    for (const s of ['lo-victory vr-defeat', 'vr-tow', 'No flagship came home', 'vr-metric', 'vr-note', 'Export metrics JSON']) {
       expect(defeat).toContain(s);
     }
     // Victory: seat 0 (Kit Bash) wins → full-art result portrait + serif headline
     const win = { ...g, winner: 0 as number | null };
     const victory = renderToString(<Ceremony game={win} report={report} onNewGame={noop} />);
-    for (const s of ['lo-portrait-frame', 'data-portrait-size="result"', 'homeworldtag', 'wins', 'the Grand Solar Rally', 'realm']) {
+    for (const s of ['vr-portrait', 'vr-identity', 'wins', 'the Grand Solar Rally', 'Match report', 'vr-metric']) {
       expect(victory).toContain(s);
     }
   });

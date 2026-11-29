@@ -12,11 +12,12 @@ import { groupHand, HAND_ACCENT } from './handModel';
 /** Master browse step: tile width 230px + 12px gap, widened to fill the viewport. */
 const STEP = 242;
 
-export default function Hand({ hand, selected, authorized = true, onSelect }: {
+export default function Hand({ hand, selected, authorized = true, onSelect, foot }: {
   hand: CardKind[];
   selected?: CardKind | null;
   authorized?: boolean;
   onSelect?: (id: CardKind) => void;
+  foot?: string; // master overlays override the foot copy in read-only contexts
 }) {
   const railRef = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState('0 / 0');
@@ -116,7 +117,7 @@ export default function Hand({ hand, selected, authorized = true, onSelect }: {
         ))}
       </div>
       {items.length === 0 && <p className="hand-empty">Your hand is empty.</p>}
-      <p className="hand-foot">Select a card to read it, then act. Browse sideways with the controls, touch or keyboard. Matching Components in pairs steal; a lone Component scraps for a peek at the deck.</p>
+      <p className="hand-foot">{foot ?? 'Select a card to read it, then act. Browse sideways with the controls, touch or keyboard. Matching Components in pairs steal; a lone Component scraps for a peek at the deck.'}</p>
     </section>
   );
 }

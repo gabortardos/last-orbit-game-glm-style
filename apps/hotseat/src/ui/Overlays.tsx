@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CARD_INFO, canAxialTilt, canCourtFavor, canRespond, canRingWall, eligibleReactorIds, furyDepthLimit, openRespondents, visibleLogFor } from '@last-orbit/game-core';
 import type { CardKind, Command, LogEntry, MatchReport } from '@last-orbit/game-core';
 import { deckSize, handSize } from '../online/types';
 import type { ClientGame, PendingTimer } from '../online/types';
-import { isMuted, startAudio, toggleMuted } from '../audio';
-import CardFace from './CardFace';
-import Glyph from './Glyph';
-import { CAPTAIN_PORTRAIT, CAPTAIN_AVATAR, CARD_FACE, ENV_THUMB } from './visualAssets';
+import { CAPTAIN_PORTRAIT, CARD_FACE, ENV_BACKGROUND } from './visualAssets';
+import { GLYPH } from './glyphs';
+import Hand from './Hand';
 import { FACTION_POWER } from './factions';
 
 /**
@@ -79,58 +78,6 @@ export function TimerBadge({ game, viewer, hud }: { game: ClientGame; viewer?: n
     : <p className="hint dim">⏱ {label} — {left}s.</p>;
 }
 
-/** 🔊/🔇 ambient soundtrack toggle. */
-export function SoundButton({ className = 'ghost' }: { className?: string }) {
-  const [muted, setMuted] = useState(isMuted());
-  return (
-    <button
-      className={className}
-      title={muted ? 'Ambient music off — click to enable' : 'Ambient music on — click to mute'}
-      onClick={() => { startAudio(); setMuted(toggleMuted()); }}
-    >
-      {muted ? '🔇' : '🔊'}
-    </button>
-  );
-}
-
-/**
- * The big readable card (QA-G-013): full V6 face + its name, timing and rules copy on the
- * card itself. One surface for every "read a card" moment — hand viewer, scan reveals and
- * choice overlays — so nothing ever relies on tiny art or cropped text again.
- */
-export function BigCard({ kind, footer, on, onClick, disabled, title }: {
-  kind: CardKind;
-  footer?: string;
-  on?: boolean; // highlighted (picked / selected)
-  onClick?: () => void;
-  disabled?: boolean;
-  title?: string;
-}) {
-  const info = CARD_INFO[kind];
-  const body = (
-    <>
-      <img className="face" src={CARD_FACE[kind]} alt={info.name} loading="lazy" draggable={false} />
-      <div className="bigcopy">
-        <strong>{info.name}</strong>
-        <p>{info.blurb}</p>
-        {footer && <small>{footer}</small>}
-      </div>
-    </>
-  );
-  if (!onClick) {
-    return (
-      <article className={`bigcard ${on ? 'on' : ''}`} title={title}>
-        {body}
-      </article>
-    );
-  }
-  return (
-    <button className={`bigcard ${on ? 'on' : ''}`} title={title} disabled={disabled} onClick={onClick}>
-      {body}
-    </button>
-  );
-}
-
 /** The Grand Solar Rally ending ceremony — the approved results presentation
  *  (prototypes/results-v1), full screen: winner portrait on their homeworld,
  *  serif headline, race stats as tiles, the final table, then the actions.
@@ -166,37 +113,139 @@ export function Ceremony({ game, report, onNewGame }: { game: ClientGame; report
     ['Winner’s final hand', `${report.winnerHandSize} cards`],
   ];
   return (
-    <div className="overlay ceremony">
-      <div className={`ceremony-board ${winner ? '' : 'defeat'}`}>
-        <div className="kicker">THE GRAND SOLAR RALLY · FINAL RECKONING</div>
-        {winner && (
-          <div className="champion">
-            {/* Portrait 16 (task 08): the authorized winner in the full `result` frame —
-                the real 600×800 art, contain, no circle crop. Tasks 21/22 own the final
-                outcome composition; this satisfies the portrait contract meanwhile. */}
-            {winner.faction && (
-              <span className="lo-portrait-frame" data-portrait-size="result">
-                <img className="lo-portrait-image" width={600} height={800} src={CAPTAIN_PORTRAIT[winner.faction]} alt="" />
-                <span className="homeworldtag"><img src={ENV_THUMB[winner.faction]} alt="" />{FACTION_POWER[winner.faction].planet}</span>
-              </span>
+    <div className={`lo-victory ${winner ? '' : 'vr-defeat'}`}>
+      <div className="vr-back" aria-hidden="true">
+        {winner?.faction && <img src={ENV_BACKGROUND[winner.faction]} alt="" />}
+      </div>
+      <div className="vr-wrap">
+        <div className="vr-brand">
+          <img className="vr-emblem" src="/visual/LO-BRAND-11-EMBLEM-GOLD.svg" alt="" />
+          <img className="vr-wordmark" src="/visual/LO-BRAND-11-LOCKUP-HORIZONTAL-LIGHT.svg" alt="LAST ORBIT" />
+          <span>Final reckoning</span>
+        </div>
+        <div className="vr-hero">
+          <span className="vr-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: winner ? GLYPH.victory : GLYPH.derelict }} />
+          <p className="vr-eyebrow">The Grand Solar Rally · Final Reckoning</p>
+          {winner ? (
+            <>
+              <h1>🏆 {winner.name} wins</h1>
+              <h2>the Grand Solar Rally!</h2>
+              <p>{winner.faction && `${FACTION_POWER[winner.faction].planet} · `}the last flagship still flying.</p>
+            </>
+          ) : (
+            <>
+              <h1>The Sun claimed the Rally.</h1>
+              <p className="vr-tow">No flagship came home.</p>
+            </>
+          )}
+        </div>
+        <div className="vr-stage">
+          <section className="vr-champion" aria-label="Champion">
+            <p className="vr-section-label">{winner ? 'Champion' : 'No survivors'}</p>
+            {winner && winner.faction ? (
+              <>
+                <figure className="vr-portrait">
+                  <img src={CAPTAIN_PORTRAIT[winner.faction]} alt={`${winner.name}, ${FACTION_POWER[winner.faction].planet}`} />
+                </figure>
+                <div className="vr-identity">
+                  <h3>{winner.name}</h3>
+                  <p>{FACTION_POWER[winner.faction].planet.toUpperCase()}</p>
+                </div>
+              </>
+            ) : (
+              <figure className="vr-portrait">
+                <span className="vr-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPH.derelict }} />
+              </figure>
             )}
-            <h1>🏆 {winner.name} wins<br />the Grand Solar Rally!</h1>
-            {winner.faction && <p className="realm">{winner.name} · {winner.faction && FACTION_POWER[winner.faction].planet} — the last flagship still flying.</p>}
-          </div>
-        )}
-        {!winner && <h1 className="defeatline">The Sun claimed the Rally.<br />No flagship came home.</h1>}
-        <div className="ceremstats">
-          {stats.map(([label, value]) => (
-            <div key={label} className="ceremstat"><span>{label}</span><b>{value}</b></div>
-          ))}
+          </section>
+          <section className="vr-report" aria-label="Match report">
+            <p className="vr-section-label">Match report</p>
+            <dl className="vr-metrics">
+              {stats.map(([label, value]) => (
+                <div key={label} className="vr-metric"><dt>{label}</dt><dd>{value}</dd></div>
+              ))}
+            </dl>
+            <div className="vr-turns">
+              <h3>Final standings</h3>
+              <table>
+                <thead><tr><th>Captain</th><th>Cards</th></tr></thead>
+                <tbody>
+                  {game.players.map((p) => (
+                    <tr key={p.id} data-defeated={!p.alive}>
+                      <td>{p.name}{p.alive ? '' : ' — towed home'}</td>
+                      <td>{p.hand.length}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
-        <div className="rowbtns">
-          <button className="primary lo-btn" data-tone="primary" onClick={onNewGame}>New game</button>
-          <button className="ghost" onClick={download}>⬇︎ Export metrics JSON</button>
+        <div className="vr-actions">
+          <button type="button" className="lo-btn" data-tone="primary" onClick={onNewGame}>New game</button>
+          <button type="button" className="lo-btn" data-tone="quiet" onClick={download}>⬇︎ Export metrics JSON</button>
         </div>
+        <p className="vr-note">The export carries the seed, final hands, deck + discard state and the full flight log.</p>
       </div>
     </div>
   );
+}
+
+/** Master ov-timer box driven by the live server deadline (online matches only). */
+function OverlayTimer({ game, viewer, className = 'ov-timer' }: { game: ClientGame; viewer?: number; className?: string }) {
+  const t = game.timer;
+  const left = useRemaining(t);
+  if (!t || left === null) return <span className={className} hidden />;
+  const mine = viewer !== undefined && t.seat === viewer;
+  const name = game.players[t.seat]?.name ?? `Seat ${t.seat + 1}`;
+  const label = mine ? (t.kind === 'turn' ? 'your move' : 'your call') : t.kind === 'turn' ? `${name}'s turn` : `${name} deciding`;
+  return <span className={className}>{`${label} · ${left}s`}</span>;
+}
+
+/** Master split timer box (.rx-timer / .rp-timer): label + seconds spans. */
+function SplitTimer({ game, viewer, box, labelClass }: { game: ClientGame; viewer?: number; box: string; labelClass: string }) {
+  const t = game.timer;
+  const left = useRemaining(t);
+  const live = !!t && left !== null;
+  const mine = t && viewer !== undefined && t.seat === viewer;
+  const name = t ? game.players[t.seat]?.name ?? `Seat ${t.seat + 1}` : '';
+  const text = live ? (mine ? (t!.kind === 'turn' ? 'your move' : 'your call') : t!.kind === 'turn' ? `${name}'s turn` : `${name} deciding`) : '';
+  return (
+    <div className={box} hidden={!live}>
+      <span className={labelClass}>{text}</span>
+      <strong>{live ? `${left}s` : ''}</strong>
+    </div>
+  );
+}
+
+/** Shared horizontal-rail nav state (master scan/choice/discard rails): edge-disabled
+ *  buttons + card-step scrolling. Effects are client-only; SSR renders the defaults. */
+function useRailNav() {
+  const railRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ prev: true, next: false });
+  const sync = useCallback(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const max = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    setEdges({ prev: rail.scrollLeft <= 1, next: rail.scrollLeft >= max - 1 });
+  }, []);
+  useEffect(() => {
+    sync();
+    const rail = railRef.current;
+    if (!rail || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => (rail.isConnected ? sync() : ro.disconnect()));
+    ro.observe(rail);
+    return () => ro.disconnect();
+  }, [sync]);
+  const move = (d: number) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const card = rail.firstElementChild as HTMLElement | null;
+    const step = card ? card.getBoundingClientRect().width + 14 : 244;
+    rail.scrollBy({ left: d * step, behavior: 'instant' as ScrollBehavior });
+    sync();
+  };
+  return { railRef, edges, move, sync };
 }
 
 export function DrawReveal({ game, reveal, solo, onDone, nextNote }: {
@@ -209,40 +258,55 @@ export function DrawReveal({ game, reveal, solo, onDone, nextNote }: {
   const p = game.players[reveal.player];
   const info = CARD_INFO[reveal.card];
   const stillMe = game.phase === 'command' && game.activePlayer === reveal.player;
+  const note = nextNote ?? (stillMe ? 'You owe another turn — stay at the controls.' : solo ? `Next up: ${game.players[game.activePlayer]?.name ?? '—'} 🤖 — watch their move in the log.` : `Next up: ${game.players[game.activePlayer]?.name ?? '—'} — then pass the device.`);
   return (
-    <div className="overlay">
-      <div className="modal gate">
-        <h3>🃏 {p.name} drew:</h3>
-        <div className="drawcard"><CardFace kind={reveal.card} size="lg" /> <b>{info.name}</b></div>
-        <p className="hint">{info.blurb}</p>
-        <p className="hint dim">{nextNote ?? (stillMe ? 'You owe another turn — stay at the controls.' : solo ? `Next up: ${game.players[game.activePlayer]?.name ?? '—'} 🤖 — watch their move in the log.` : `Next up: ${game.players[game.activePlayer]?.name ?? '—'} — then pass the device.`)}</p>
-        <button className="primary lo-btn" data-tone="primary" onClick={onDone}>Got it</button>
+    <section className="lo-overlays" data-kind="draw" aria-label="Private reveal · read only">
+      <header className="ov-head">
+        <div>
+          <p className="ov-kicker">PRIVATE REVEAL · READ ONLY</p>
+          <h1>{p.name} drew</h1>
+          <p>The drawn card is private information to its captain.</p>
+        </div>
+        <OverlayTimer game={game} viewer={reveal.player} />
+      </header>
+      <div className="ov-reveal">
+        <div className="ov-reveal-copy">
+          <p className="ov-kicker">DRAWN CARD</p>
+          <h2>{info.name}</h2>
+          <p>{info.blurb}</p>
+          <p className="ov-note">{note}</p>
+          <button type="button" className="lo-btn" data-tone="primary" onClick={onDone}>Got it · hide</button>
+        </div>
+        <img className="ov-art" src={CARD_FACE[reveal.card]} alt={info.name} draggable={false} />
       </div>
-    </div>
+    </section>
   );
 }
 
-/** Privacy gate between captains (pass-and-play). */
+/** Privacy gate between captains (pass-and-play) — the master handoff surface:
+ *  full-screen dialog, portrait, explicit Ready confirm (no tap-through). */
 export function HandoffGate({ game, player, onDone }: { game: ClientGame; player: number; onDone: () => void }) {
   const p = game.players[player];
   return (
-    <div className="overlay gate" onClick={onDone}>
-      <div className="modal privacy">
-        <h2>Pass the device to</h2>
-        {/* Portrait 16 (task 08): full handoff frame — the real 600×800 art, contain. */}
-        {p.faction && (
-          <span className="lo-portrait-frame" data-portrait-size="handoff">
-            <img className="lo-portrait-image" width={600} height={800} src={CAPTAIN_PORTRAIT[p.faction]} alt="" />
-          </span>
-        )}
-        <div className="bigname">🛰️ {p.name}</div>
-        <p className="hint">Your turn: play any cards you like, then <b>draw to end the turn</b>.</p>
-        <p className="hint">Goal: be the last flagship flying. Everyone else — eyes off the screen.</p>
-        <p className="hint dim">Tap to start the turn.</p>
+    <section className="lo-overlays" data-kind="handoff" role="dialog" aria-modal="true" aria-label="Private captain handoff">
+      <div className="ov-handoff-body">
+        {p.faction && <img className="ov-portrait" src={CAPTAIN_PORTRAIT[p.faction]} alt="" width={600} height={800} draggable={false} />}
+        <div>
+          <p className="ov-kicker">INCOMING CAPTAIN</p>
+          <h2 className="ov-name">🛰️ {p.name}</h2>
+          <p>Your turn: play any cards you like, then <b>draw to end the turn</b>. Goal: be the last flagship flying. Everyone else — eyes off the screen.</p>
+          <button type="button" className="lo-btn" data-tone="primary" onClick={onDone}>Ready · show my screen</button>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
+
+/** Master anchors: jump the viewport to the flight log while the modal stays put. */
+const scrollToLog = () => {
+  if (typeof document === 'undefined') return;
+  document.querySelector('.logpanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 
 const reasonText = (r: string): string => ({
   flyby: 'Forced Flyby', burn: 'Emergency Burn', reversal: 'Course Reversal', scan: 'Deep-Space Scan',
@@ -271,11 +335,13 @@ export function LogFeed({ game, viewer }: { game: ClientGame; viewer?: number })
     if (nearBottom) el.scrollTo({ top: el.scrollHeight });
   }, [feed.length]);
   return (
-    <aside className="panel logpanel" aria-label="flight log">
-      <div className="panelhead"><span>FLIGHT LOG</span><span className="small">{visible.length} EVENTS · FULL HISTORY</span></div>
-      <div className="logbody" ref={ref}>
+    <aside className="lo-consistency logpanel" aria-label="flight log">
+      <h2 className="lo-panel-title">Flight log<span className="lo-meta">{visible.length} events · full history</span></h2>
+      <div ref={ref}>
         {feed.map((line, i) => (
-          <div key={i} className={`logline ${line.startsWith('☀️') || line.startsWith('💥') || line.startsWith('🏆') ? 'loud' : ''}`}>{line}</div>
+          line.startsWith('☀️') || line.startsWith('💥') || line.startsWith('🏆')
+            ? <p key={i} className="lo-log-line"><strong className="lo-log-emphasis">{line}</strong></p>
+            : <p key={i} className="lo-log-line">{line}</p>
         ))}
       </div>
     </aside>
@@ -352,53 +418,52 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
   const cancelled = stack % 2 === 1; // odd stack = action is cancelled
   const target = pending.target !== undefined ? game.players[pending.target] : null;
   return (
-    <div className="overlay react">
-      <div className="modal reaction">
-        <div className="reactcopy"><Glyph id="attack" label="" /><div>
-        <h3>
-          {game.players[pending.initiator].name} plays {reasonText(pending.reason)}
-          {target && <> — target: <b>{target.name}</b>{pending.growth ? <b className="red">{` — payload +${pending.growth}!`}</b> : null}</>}
-        </h3>
-        </div></div>
-        <TimerBadge game={game} viewer={viewer} />
-        <p className={`outcome stackline ${cancelled ? 'red' : 'green'}`}>
+    <section className="lo-reaction" aria-label="Reaction window">
+      <header className="rx-head">
+        <div>
+          <p className="rx-kicker">Incoming signal · Reaction window</p>
+          <h1>{reasonText(pending.reason)}</h1>
+          <p className="rx-muted">{undecided.length > 0 ? 'Response required' : 'Awaiting other captains'}</p>
+        </div>
+        <SplitTimer game={game} viewer={viewer} box="rx-timer" labelClass="rx-muted" />
+      </header>
+      <div className="rx-event">
+        <span className="glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPH.attack }} />
+        <div>
+          <h2>
+            {game.players[pending.initiator].name} plays {reasonText(pending.reason)}
+            {target && <> — target: <b>{target.name}</b>{pending.growth ? <b className="red">{` — payload +${pending.growth}!`}</b> : null}</>}
+          </h2>
+        </div>
+      </div>
+      <section className="rx-outcome" data-cancelled={cancelled}>
+        <div>
+          <p className="rx-kicker">Provisional outcome</p>
+          <h2>{cancelled ? 'Action cancelled' : 'Action will happen'}</h2>
+        </div>
+        <span className="rx-stack">
           {stack === 0
-            ? '✅ No Overrides yet — as it stands, the action WILL happen.'
-            : cancelled
-              ? `🚫 ${stack} Override${stack > 1 ? 's' : ''} — as it stands, the action is CANCELLED.`
-              : `✅ ${stack} Overrides — they flip each other out: the action WILL happen.`}
-        </p>
-        <p className="hint">
+            ? 'No Overrides yet'
+            : `${stack} Override${stack > 1 ? 's' : ''} — ${cancelled ? 'odd, cancelled' : 'even, happens'}`}
+        </span>
+        <p className="rx-muted">
           Every Override <b>flips</b> the outcome (even = happens, odd = cancelled). After each Override everyone
           else may respond again — that&apos;s why you&apos;re still asked: your Override could flip it back.
+          {pending.deflectors?.length ? (
+            <> ↪️ Deflected {pending.deflectors.length}× — each hop grows the payload (destruction +1; theft only moves). One Override still kills the <b>whole chain</b>, cards and all.</>
+          ) : null}
         </p>
-        {pending.deflectors?.length ? (
-          <p className="hint">
-            ↪️ Deflected {pending.deflectors.length}× — each hop grows the payload (destruction +1; theft only
-            moves). Even the attacker may deflect when it bounces back at them. One Override still kills the{' '}
-            <b>whole chain</b>, cards and all.
-          </p>
-        ) : null}
-        {standingDown.length > 0 && (
-          <p className="hint dim">
-            💤 Standing down — no response possible (no 📡, no ↪️ for them): {standingDown.map((id) => game.players[id].name).join(', ')}.
-          </p>
-        )}
-        {/* PT feedback (2026-10-25): the decider must be able to read their own cards while
-            deciding. The scrim fades out above the table (see .overlay.react) so the real
-            hand panel stays visible — and the hand is mirrored here as chips, so screens
-            where the floating window still overlaps the table stay informed too. */}
-        {viewer !== undefined && undecided.includes(viewer) && game.players[viewer].hand.length > 0 && (
-          <div className="reacthand" aria-label="your hand">
-            <span className="handlabel">🃏 Your hand:</span>
-            {game.players[viewer].hand.map((c, i) => (
-              <span key={i} className="hcard" title={CARD_INFO[c].blurb}><CardFace kind={c} size="xs" /> {CARD_INFO[c].name}</span>
-            ))}
-          </div>
-        )}
+      </section>
+      {standingDown.length > 0 && (
+        <p className="rx-muted">
+          💤 Standing down — no response possible (no 📡, no ↪️ for them): {standingDown.map((id) => game.players[id].name).join(', ')}.
+        </p>
+      )}
+        <div className="rx-local" aria-label="Responses on this device">
         {undecided.map((id) => {
           const p = game.players[id];
           const isTarget = pending.target === id;
+          const isInitiator = id === pending.initiator; // deflect-only when the attack bounces back at them (D-022)
           const inChain = (pending.deflectors ?? []).includes(id); // ↪️ and ☿ share the once-per-chain limit
           const canDeflectCard = isTarget && p.alive && p.hand.includes('deflector') && !inChain;
           const canFlare = isTarget && p.alive && p.faction === 'flareskip' && !p.factionPowerUsed && !inChain;
@@ -407,15 +472,9 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
           const canTilt = isTarget && p.alive && canAxialTilt(game, id); // D-033 ♅: attacks slide off, un-grown
           if (solo && !humans.includes(id)) {
             return (
-              <div key={id} className="reactrow">
-                <span className="pname">
-                  {p.faction && (
-                    <span className="lo-portrait-frame" data-portrait-size="avatar"><img className="lo-portrait-image" width={512} height={512} src={CAPTAIN_AVATAR[p.faction]} alt="" /></span>
-                  )}
-                  {p.name} {remote ? '🌐' : '🤖'}{isTarget ? ' 🎯' : ''}
-                </span>
-                <span className="botchip">{remote ? 'answering on their screen…' : 'deciding…'}</span>
-              </div>
+              <p key={id} className="rx-muted">
+                {p.name} {remote ? '🌐' : '🤖'}{isTarget ? ' 🎯' : ''} — {remote ? 'answering on their screen…' : 'deciding…'}
+              </p>
             );
           }
           if (redirect && isTarget) {
@@ -427,43 +486,53 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                 ? 'Axial Tilt — it slides to (no growth, once per match):'
                 : 'Send it at:';
             return (
-              <div key={id} className="reactrow">
-                <span className="pname">{p.name} {glyph}</span>
-                <span className="hint">{lead}</span>
-                {game.players.filter((q) => q.alive && q.id !== id).map((q) => (
-                  <button
-                    key={q.id}
-                    className="mini"
-                    title={`The attack hits ${q.name} instead${mode === 'tilt' ? ' — with NO payload growth (a flat refusal)' : (pending.reason === 'ion_surge' || pending.reason === 'tractor') ? ' and grows by 1' : ''}.`}
-                    onClick={() => {
-                      setRedirect(null);
-                      dispatch(mode === 'flare'
-                        ? { type: 'FLARE_SKIP', player: id, target: q.id }
-                        : mode === 'tilt'
-                          ? { type: 'AXIAL_TILT', player: id, target: q.id }
-                          : { type: 'DEFLECT', player: id, target: q.id });
-                    }}
-                  >
-                    {q.name} ({handSize(game, q.id)})
-                  </button>
-                ))}
-                <button className="ghost" onClick={() => setRedirect(null)}>Cancel</button>
-              </div>
+              <article key={id} className="rx-row" data-local="true">
+                <div className="rx-row-head">
+                  <h3>{p.name} {glyph}</h3>
+                </div>
+                <div className="rx-picker">
+                  <p className="rx-muted">{lead}</p>
+                  <div className="rx-actions">
+                    {game.players.filter((q) => q.alive && q.id !== id).map((q) => (
+                      <button
+                        key={q.id}
+                        type="button"
+                        className="lo-btn"
+                        title={`The attack hits ${q.name} instead${mode === 'tilt' ? ' — with NO payload growth (a flat refusal)' : (pending.reason === 'ion_surge' || pending.reason === 'tractor') ? ' and grows by 1' : ''}.`}
+                        onClick={() => {
+                          setRedirect(null);
+                          dispatch(mode === 'flare'
+                            ? { type: 'FLARE_SKIP', player: id, target: q.id }
+                            : mode === 'tilt'
+                              ? { type: 'AXIAL_TILT', player: id, target: q.id }
+                              : { type: 'DEFLECT', player: id, target: q.id });
+                        }}
+                      >
+                        {q.name} ({handSize(game, q.id)})
+                      </button>
+                    ))}
+                    <button type="button" className="lo-btn" data-tone="quiet" onClick={() => setRedirect(null)}>Cancel redirect</button>
+                  </div>
+                </div>
+              </article>
             );
           }
           const hasCard = p.hand.includes('override');
-          const isInitiator = id === pending.initiator; // deflect-only when the attack bounces back at them (D-022)
           return (
-            <div key={id} className="reactrow">
-              <span className="pname">
-                {p.faction && (
-                  <span className="lo-portrait-frame" data-portrait-size="avatar"><img className="lo-portrait-image" width={512} height={512} src={CAPTAIN_AVATAR[p.faction]} alt="" /></span>
-                )}
-                {p.name}{p.alive ? '' : ' (derelict)'}{isTarget ? ' 🎯' : ''}{isInitiator ? ' ⚔️' : ''}
-              </span>
+            <article key={id} className="rx-row" data-local="true">
+              <div className="rx-row-head">
+                <h3>{p.name}</h3>
+                {isTarget && <span className="rx-chip">Current target</span>}
+                {isInitiator && <span className="rx-chip">Initiator</span>}
+                {!p.alive && <span className="rx-chip">Derelict</span>}
+              </div>
+              <div className="rx-actions">
               {canDeflectCard && (
                 <button
-                  className="mini"
+                  type="button"
+                  className="lo-btn"
+                  data-action="DEFLECT"
+                  data-seat={id}
                   title="Send this attack at any other captain instead — its payload grows by 1 (⚡ discards +1 card; 🧲 keeps 1 fewer). Once per captain per chain; a single Override still cancels everything."
                   onClick={() => setRedirect('card')}
                 >
@@ -472,7 +541,10 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canFlare && (
                 <button
-                  className="mini lo-btn flarebtn"
+                  type="button"
+                  className="lo-btn"
+                  data-action="FLARE_SKIP"
+                  data-seat={id}
                   title="☿ Mercury faction power (once per match): redirect this attack as if playing ↪️ — paying no card (the payload still grows; chain and 📡 rules apply). After this, you are visibly just fast."
                   onClick={() => setRedirect('flare')}
                 >
@@ -481,7 +553,10 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canFavor && (
                 <button
-                  className="mini lo-btn flarebtn"
+                  type="button"
+                  className="lo-btn"
+                  data-action="COURT_FAVOR"
+                  data-seat={id}
                   title="♀ Venus faction power (once per match): reverse this Requisition — the initiator gifts YOU 1 card instead (no card paid). One 📡 still cancels the whole exchange, and the Favor is spent either way; the initiator may ↪️ the tribute onward."
                   onClick={() => dispatch({ type: 'COURT_FAVOR', player: id })}
                 >
@@ -490,7 +565,10 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canWall && (
                 <button
-                  className="mini lo-btn flarebtn"
+                  type="button"
+                  className="lo-btn"
+                  data-action="RING_WALL"
+                  data-seat={id}
                   title="♄ Saturn faction power (once per match): this theft fizzles — the attacker's card is already spent, yours stays. Destruction (⚡/🧲) is not theft: it passes the rings, and that is the counterplay."
                   onClick={() => dispatch({ type: 'RING_WALL', player: id })}
                 >
@@ -499,7 +577,10 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canTilt && (
                 <button
-                  className="mini lo-btn flarebtn"
+                  type="button"
+                  className="lo-btn"
+                  data-action="AXIAL_TILT"
+                  data-seat={id}
                   title="♅ Uranus faction power (once per match): the attack slides off — re-aimed at another captain with NO payload growth. Not ☿'s aggressive redirect: a flat refusal. (Two captains: it slides straight back at the attacker.)"
                   onClick={() => setRedirect('tilt')}
                 >
@@ -508,32 +589,60 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {!isInitiator && (
                 <button
-                  className="mini"
+                  type="button"
+                  className="lo-btn"
+                  data-action="OVERRIDE"
+                  data-seat={id}
+                  data-tone="primary"
                   disabled={p.alive && !hasCard}
-                  title={p.alive && !hasCard ? 'No Comms Override in hand' : p.alive ? 'Play Comms Override' : 'Spend Final Transmission'}
+                  title={p.alive && !hasCard ? 'No Comms Override in hand' : p.alive ? 'Flip the outcome — cancel it, or restore a cancelled strike.' : "Final transmission: even a derelict's last Override counts."}
                   onClick={() => dispatch({ type: 'OVERRIDE', player: id })}
                 >
-                  <Glyph id="override" className="xs" label="" />
                   {p.alive
                     ? (cancelled ? '📡 Override — restore it' : '📡 Override — CANCEL it')
                     : '📡 Final Transmission'}
                 </button>
               )}
-              <button className="ghost" onClick={() => dispatch({ type: 'PASS', player: id })}>
-                <Glyph id={cancelled ? 'cancelled' : 'confirmed'} className="xs" label="" />
+              <button
+                type="button"
+                className="lo-btn"
+                data-action="PASS"
+                data-seat={id}
+                data-tone="quiet"
+                onClick={() => dispatch({ type: 'PASS', player: id })}
+              >
                 {cancelled ? 'Keep it cancelled' : 'Let it happen'}
               </button>
-            </div>
+              </div>
+            </article>
           );
         })}
-      </div>
-    </div>
+        </div>
+        <div className="rx-public" aria-label="Public response status">
+          {game.players.map((p) => (
+            <span key={p.id} className="rx-chip">
+              {p.name}: {undecided.includes(p.id) ? 'pending' : pending.passed.includes(p.id) ? 'standing down' : 'decided'}
+            </span>
+          ))}
+        </div>
+        <div className="rx-links">
+          <button type="button" className="lo-btn" onClick={scrollToLog}>Flight log ↓</button>
+        </div>
+        {viewer !== undefined && undecided.includes(viewer) && game.players[viewer].hand.length > 0 && (
+          <div className="rx-hand">
+            <div className="rx-hand-host">
+              <Hand authorized foot="Browse sideways — read only. The reaction window resolves above." hand={game.players[viewer].hand} />
+            </div>
+          </div>
+        )}
+    </section>
   );
 }
 
 function ScanModal({ game, dispatch, viewer }: { game: ClientGame; dispatch: (c: Command) => void; viewer?: number }) {
   const me = viewer ?? game.activePlayer;
   const [revealed, setRevealed] = useState(false);
+  const nav = useRailNav(); // master sc-rail (browse the private snapshot sideways)
   const entry = [...game.log].reverse().find(
     // 🔭 Deep-Space Scan and ♆ Deep Sight (D-033) share the private-peek modal
     (e) => (e.type === 'scan_seen' || e.type === 'deep_sight') && e.turn === game.turnCount && typeof e.visibility === 'object' && (e.visibility as { only: number }).only === me,
@@ -541,91 +650,196 @@ function ScanModal({ game, dispatch, viewer }: { game: ClientGame; dispatch: (c:
   if (!entry || revealed) return null;
   const cards = (entry.data?.cards ?? []) as CardKind[];
   return (
-    <div className="overlay">
-      <div className="modal">
-        <h3>{entry.type === 'deep_sight' ? '♆ Deep Sight' : '🔭 Deep-Space Scan'}</h3>
-        <p className="hint">Only {game.players[me].name} should look — the top card first, deck order unchanged.</p>
-        <div className="revealgrid">
-          {cards.map((c, i) => (
-            <BigCard key={i} kind={c} footer={i === 0 ? 'TOP OF THE DECK' : `POSITION ${i + 1}`} />
-          ))}
+    <section className="lo-scan" data-kind={entry.type} aria-label="Private intelligence">
+      <div className="sc-head">
+        <div>
+          <p className="sc-kicker">{entry.type === 'deep_sight' ? 'Neptune · faction power' : 'Intelligence · card action'}</p>
+          <h1>{entry.type === 'deep_sight' ? '♆ Deep Sight' : '🔭 Deep-Space Scan'}</h1>
+          <p>Only {game.players[me].name} should look — the top card first, deck order unchanged.</p>
         </div>
-        <button className="primary lo-btn" data-tone="primary" onClick={() => setRevealed(true)}>Got it — hide</button>
+        <div><p className="sc-badge">PRIVATE · READ ONLY</p></div>
       </div>
-    </div>
+      <div className="sc-toolbar">
+        <div>
+          <strong>{cards.length} {cards.length === 1 ? 'card' : 'cards'} revealed</strong>
+          <p>Top of deck first · order unchanged</p>
+        </div>
+        <button type="button" className="lo-btn sc-hide" data-tone="primary" onClick={() => setRevealed(true)}>Got it · hide</button>
+      </div>
+      {cards.length > 0 && (
+        <>
+          <div className="sc-nav">
+            <button type="button" className="lo-btn" aria-label="Browse previous cards" disabled={nav.edges.prev} onClick={() => nav.move(-1)}>Previous</button>
+            <p>Browse in deck order</p>
+            <button type="button" className="lo-btn" aria-label="Browse next cards" disabled={nav.edges.next} onClick={() => nav.move(1)}>Next</button>
+          </div>
+          <div className="sc-rail" role="region" aria-label="Revealed cards, top first" tabIndex={0} ref={nav.railRef} onScroll={nav.sync}>
+            {cards.map((c, i) => (
+              <figure key={i} className="sc-card" data-card={c}>
+                <div className="sc-position">
+                  <strong>{String(i + 1).padStart(2, '0')}</strong>
+                  <span>{i === 0 ? 'TOP OF THE DECK' : `POSITION ${i + 1}`}</span>
+                </div>
+                <img className="sc-art" src={CARD_FACE[c]} alt={CARD_INFO[c].name} draggable={false} />
+                <figcaption className="sc-caption">
+                  <h2>{CARD_INFO[c].name}</h2>
+                  <p className="sc-rule">{CARD_INFO[c].blurb}</p>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <div className="sc-footer">
+            <p>This is a snapshot, not a draw. Later deck changes may invalidate it.</p>
+          </div>
+        </>
+      )}
+      {cards.length === 0 && <p className="sc-empty">The deck is empty. No cards were revealed.</p>}
+    </section>
   );
 }
 
 function ReinsertModal({ game, dispatch, viewer }: { game: ClientGame; dispatch: (c: Command) => void; viewer?: number }) {
   const me = viewer ?? game.activePlayer;
+  const [pos, setPos] = useState(Number.POSITIVE_INFINITY); // hooks first; clamped once maxPos is known
   if (game.activePlayer !== me) return null; // AI reinsertions stay private to the bot
   const limit = game.config.modules.sunFury ? furyDepthLimit(game.sunFury) : Number.POSITIVE_INFINITY;
   const maxPos = deckSize(game) === 0 ? 1 : Math.min(limit, deckSize(game));
-  const [pos, setPos] = useState(maxPos);
+  const value = Math.min(Number.isFinite(pos) ? pos : maxPos, maxPos);
   return (
-    <div className="overlay">
-      <div className="modal">
-        <h3>☀️ Seal &amp; reinsert the Rupture</h3>
-        <TimerBadge game={game} viewer={me} />
-        <p className="hint">
-          Position 1 = top of the deck ({deckSize(game) + 1} cards total).
-          {game.config.modules.sunFury && ` Sun Fury ${game.sunFury}: deepest legal position is ${maxPos}.`}
-          {' '}Others shouldn&apos;t watch this choice.
-        </p>
-        <div className="sliderrow">
-          <input
-            type="range" min={1} max={maxPos} value={Math.min(pos, maxPos)}
-            onChange={(e) => setPos(Number(e.target.value))}
-          />
-          <b>Position {Math.min(pos, maxPos)}</b>
+    <article className="lo-rupture" data-outcome="contained" aria-label="Solar rupture event">
+      <header className="rp-head">
+        <div>
+          <p className="rp-kicker">Solar hazard · Contained</p>
+          <h1>☀️ Seal &amp; reinsert the Rupture</h1>
+          <p>
+            {game.players[me].name} survives; one Containment Field was consumed automatically.
+            {' '}Others shouldn&apos;t watch this choice.
+          </p>
         </div>
-        <button className="primary lo-btn" data-tone="primary" onClick={() => dispatch({ type: 'REINSERT', player: me, positionFromTop: Math.min(pos, maxPos) })}>
-          Reinsert &amp; end turn
-        </button>
+        <SplitTimer game={game} viewer={me} box="rp-timer" labelClass="rp-small" />
+      </header>
+      <div className="rp-layout">
+        <section className="rp-visual" aria-label="Event artwork">
+          <div className="rp-card-pair">
+            <figure className="rp-card">
+              <img src={CARD_FACE.rupture} alt="Solar Rupture" draggable={false} />
+              <figcaption>Solar Rupture</figcaption>
+            </figure>
+            <figure className="rp-card">
+              <img src={CARD_FACE.containment} alt="Containment Field" draggable={false} />
+              <figcaption>Containment Field</figcaption>
+            </figure>
+          </div>
+          <div className="rp-verdict">
+            <span className="rp-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPH.containment }} />
+            <div>
+              <strong>Shield expended automatically</strong>
+              <p>One Containment Field was consumed.</p>
+            </div>
+          </div>
+        </section>
+        <section className="rp-decision" aria-label="Private reinsertion decision">
+          <p className="rp-kicker">Private decision · required</p>
+          <h2>Seal &amp; reinsert</h2>
+          <p>Choose a legal position for the rupture. Only you should see this choice.</p>
+          <div className="rp-facts">
+            <div><span>Deck after reinsertion</span><strong>{deckSize(game) + 1} cards</strong></div>
+            <div><span>Legal range</span><strong>1–{maxPos}</strong></div>
+            {game.config.modules.sunFury && <div><span>Sun Fury</span><strong>{game.sunFury}/5</strong></div>}
+          </div>
+          <div className="rp-position">
+            <label htmlFor="rp-position">Position from top</label>
+            <output id="rp-position-value" htmlFor="rp-position" aria-live="polite">{value}</output>
+          </div>
+          <div className="rp-track">
+            <input
+              id="rp-position"
+              type="range" className="lo-range" min={1} max={maxPos} step={1} value={value}
+              onChange={(e) => setPos(Number(e.target.value))}
+            />
+          </div>
+          <div className="rp-endpoints"><span>1 · Top of deck</span><span>{maxPos} · Deepest legal</span></div>
+          <button type="button" className="lo-btn" data-tone="primary" onClick={() => dispatch({ type: 'REINSERT', player: me, positionFromTop: value })}>
+            Reinsert &amp; end turn
+          </button>
+          <p className="rp-small">{maxPos === 1 ? 'Only position 1 is legal.' : 'Positions are counted from the top; the engine sets the deepest legal position.'}</p>
+          <p className="rp-small" role="status">No cancellation: this decision resolves the contained rupture.</p>
+        </section>
       </div>
-    </div>
+      <div className="rp-links">
+        <button type="button" className="lo-btn" onClick={scrollToLog}>Flight log ↓</button>
+        <span className="rp-small">Rules and civilizations remain accessible through the existing reference controls.</span>
+      </div>
+    </article>
   );
 }
 
 function GiveModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c: Command) => void; humans?: number[] }) {
+  const [picked, setPicked] = useState<CardKind | null>(null);
+  const nav = useRailNav();
+  const sig = game.phase === 'choice' && game.awaiting ? JSON.stringify(game.awaiting) : null;
+  useEffect(() => { setPicked(null); }, [sig]); // a new request resets the provisional selection
   if (game.phase !== 'choice' || game.awaiting?.type !== 'give') return null;
   const giver = game.players[game.awaiting.from];
   if (humans && humans.length === 1 && !humans.includes(giver.id)) return null; // AI gives on its own
   const taker = game.players[game.awaiting.to];
   const soloGiver = humans !== undefined && humans.length === 1 && humans.includes(giver.id);
+  const counts = new Map<CardKind, number>();
+  for (const k of giver.hand) counts.set(k, (counts.get(k) ?? 0) + 1);
   return (
-    <div className="overlay">
-      <div className="modal">
-        {soloGiver ? (
-          <>
-            <h3>🤝 {taker.name} requisitions your supplies</h3>
-            <TimerBadge game={game} viewer={giver.id} />
-            <p className="hint">Choose 1 card to hand over — your choice, but it&apos;s going to {taker.name}.</p>
-          </>
-        ) : (
-          <>
-            <h3>🤝 Emergency Requisition</h3>
-            <p className="hint">Pass the device to <b>{giver.name}</b> — they choose 1 card to give to {taker.name}.</p>
-          </>
-        )}
-        <div className="bigpick">
-          {[...new Set(giver.hand)].map((k) => (
-            <BigCard
-              key={k}
-              kind={k}
-              onClick={() => dispatch({ type: 'GIVE', player: giver.id, card: k })}
-              title={`${CARD_INFO[k].blurb} (click to hand it over)`}
-              footer={giver.hand.filter((c) => c === k).length > 1 ? `×${giver.hand.filter((c) => c === k).length} · CLICK TO HAND OVER` : 'CLICK TO HAND OVER'}
-            />
-          ))}
+    <section className="lo-overlays" data-kind="give" aria-label="Gameplay event">
+      <header className="ov-head">
+        <div>
+          <p className="ov-kicker">MANDATORY DECISION · PRIVATE</p>
+          <h1>🤝 Emergency Requisition</h1>
+          <p>{soloGiver
+            ? <>{taker.name} requisitions your supplies — choose 1 card to hand over. It&apos;s going to {taker.name}.</>
+            : <>Pass the device to <b>{giver.name}</b> — they choose 1 card to give to {taker.name}.</>}</p>
         </div>
+        <OverlayTimer game={game} viewer={giver.id} />
+      </header>
+      <div className="ov-bar">
+        <strong className="ov-summary" aria-live="polite">{picked ? `Selected: ${CARD_INFO[picked].name}` : 'Choose one response'}</strong>
+        <button
+          type="button"
+          className="lo-btn ov-confirm"
+          data-tone="primary"
+          disabled={!picked}
+          onClick={() => { if (picked) { dispatch({ type: 'GIVE', player: giver.id, card: picked }); setPicked(null); } }}
+        >
+          Transfer selected card
+        </button>
       </div>
-    </div>
+      <p className="ov-status" role="status">Your selection is not a game action until confirmed.</p>
+      <div className="ov-nav">
+        <button type="button" className="lo-btn" aria-label="Browse previous cards" disabled={nav.edges.prev} onClick={() => nav.move(-1)}>Previous</button>
+        <span>{giver.hand.length} cards in hand · choose one</span>
+        <button type="button" className="lo-btn" aria-label="Browse next cards" disabled={nav.edges.next} onClick={() => nav.move(1)}>Next</button>
+      </div>
+      <div className="ov-rail" role="region" aria-label="Your cards" tabIndex={0} ref={nav.railRef} onScroll={nav.sync}>
+        {[...counts.entries()].map(([k, n]) => (
+          <article key={k} className="ov-card" data-card={k} data-selected={picked === k}>
+            <h2>{CARD_INFO[k].name}</h2>
+            <button type="button" className="lo-btn" aria-pressed={picked === k} aria-label={`Select one ${CARD_INFO[k].name} (${n} available)`} onClick={() => setPicked(picked === k ? null : k)}>
+              Select one · {n} available
+            </button>
+            <img className="ov-art" src={CARD_FACE[k]} alt={CARD_INFO[k].name} draggable={false} />
+            <p>{CARD_INFO[k].blurb}</p>
+          </article>
+        ))}
+      </div>
+      <p className="ov-note">Required choice. No cancel.</p>
+    </section>
   );
 }
 
 /** ☄️ Storm jettison: the drawer (human) picks 1 card to lose. */
 function StormModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c: Command) => void; humans?: number[] }) {
+  const [picked, setPicked] = useState<CardKind | null>(null);
+  const [shout, setShout] = useState<number | null>(null);
+  const nav = useRailNav();
+  const sig = game.phase === 'choice' && game.awaiting ? JSON.stringify(game.awaiting) : null;
+  useEffect(() => { setPicked(null); setShout(null); }, [sig]);
   if (game.phase !== 'choice' || game.awaiting?.type !== 'storm_discard') return null;
   const victim = game.players[game.awaiting.player];
   if (humans && humans.length === 1 && !humans.includes(victim.id)) return null; // AI storms resolve in the log
@@ -636,57 +850,79 @@ function StormModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c
   const canShout = game.awaiting.drawnBy === victim.id
     && victim.faction === 'stormkin' && !victim.factionPowerUsed
     && shoutTargets.length > 0;
+  const counts = new Map<CardKind, number>();
+  for (const k of victim.hand) counts.set(k, (counts.get(k) ?? 0) + 1);
   return (
-    <div className="overlay">
-      <div className="modal">
-        {soloVictim ? (
-          <>
-            <h3>☄️ Micrometeoroid Storm!</h3>
-            <TimerBadge game={game} viewer={victim.id} />
-            <p className="hint">Jettison <b>1 card of your choice</b> — the storm itself is discarded afterwards.</p>
-          </>
-        ) : (
-          <>
-            <h3>☄️ Micrometeoroid Storm</h3>
-            <p className="hint">Pass the device to <b>{victim.name}</b> — they jettison 1 card of their choice.</p>
-          </>
-        )}
-        {canShout && (
-          <div className="shoutrow">
-            <span className="hint">
-              <b>♃ Storm Shout</b> (once per match) — jettison nothing and roar it at:
-            </span>
+    <section className="lo-overlays" data-kind="storm_discard" aria-label="Gameplay event">
+      <header className="ov-head">
+        <div>
+          <p className="ov-kicker">MANDATORY DECISION · PRIVATE</p>
+          <h1>☄️ Micrometeoroid Storm{canShout ? ' · ♃ Storm Shout available' : ''}</h1>
+          <p>{soloVictim
+            ? <>Jettison <b>1 card of your choice</b> — the storm itself is discarded afterwards.</>
+            : <>Pass the device to <b>{victim.name}</b> — they jettison 1 card of their choice.</>}</p>
+        </div>
+        <OverlayTimer game={game} viewer={victim.id} />
+      </header>
+      {canShout && (
+        <section className="ov-shout" aria-label="Storm Shout · Jupiter power">
+          <h2>♃ Storm Shout (once per match)</h2>
+          <p>Jettison nothing and roar the storm at another captain — they jettison 1 card of their choice instead of you. Cannot be deflected; the shout is public once spent.</p>
+          <div className="ov-targets">
             {shoutTargets.map((q) => (
-              <button
-                key={q.id}
-                className="mini lo-btn flarebtn"
-                title={`They jettison 1 card of their choice instead of you. Cannot be deflected; the shout is public once spent.`}
-                onClick={() => dispatch({ type: 'STORM_SHOUT', player: victim.id, target: q.id })}
-              >
+              <button key={q.id} type="button" className="lo-btn" aria-pressed={shout === q.id} onClick={() => { setShout(shout === q.id ? null : q.id); setPicked(null); }}>
                 {q.name} ({handSize(game, q.id)})
               </button>
             ))}
           </div>
-        )}
-        <div className="bigpick">
-          {[...new Set(victim.hand)].map((k) => (
-            <BigCard
-              key={k}
-              kind={k}
-              onClick={() => dispatch({ type: 'STORM_DISCARD', player: victim.id, card: k })}
-              title={`${CARD_INFO[k].blurb} (click to jettison)`}
-              footer={victim.hand.filter((c) => c === k).length > 1 ? `×${victim.hand.filter((c) => c === k).length} · CLICK TO JETTISON` : 'CLICK TO JETTISON'}
-            />
-          ))}
-        </div>
+        </section>
+      )}
+      <div className="ov-bar">
+        <strong className="ov-summary" aria-live="polite">
+          {shout !== null ? `Storm Shout aimed at ${game.players[shout].name}` : picked ? `Selected: ${CARD_INFO[picked].name}` : 'Choose one response'}
+        </strong>
+        <button
+          type="button"
+          className="lo-btn ov-confirm"
+          data-tone="primary"
+          disabled={shout === null && !picked}
+          onClick={() => {
+            if (shout !== null) { dispatch({ type: 'STORM_SHOUT', player: victim.id, target: shout }); setShout(null); }
+            else if (picked) { dispatch({ type: 'STORM_DISCARD', player: victim.id, card: picked }); setPicked(null); }
+          }}
+        >
+          {shout !== null ? 'Confirm Storm Shout' : 'Jettison selected card'}
+        </button>
       </div>
-    </div>
+      <p className="ov-status" role="status">Your selection is not a game action until confirmed.</p>
+      <div className="ov-nav">
+        <button type="button" className="lo-btn" aria-label="Browse previous cards" disabled={nav.edges.prev} onClick={() => nav.move(-1)}>Previous</button>
+        <span>{victim.hand.length} cards in hand · choose one</span>
+        <button type="button" className="lo-btn" aria-label="Browse next cards" disabled={nav.edges.next} onClick={() => nav.move(1)}>Next</button>
+      </div>
+      <div className="ov-rail" role="region" aria-label="Your cards" tabIndex={0} ref={nav.railRef} onScroll={nav.sync}>
+        {[...counts.entries()].map(([k, n]) => (
+          <article key={k} className="ov-card" data-card={k} data-selected={picked === k}>
+            <h2>{CARD_INFO[k].name}</h2>
+            <button type="button" className="lo-btn" aria-pressed={picked === k} aria-label={`Select one ${CARD_INFO[k].name} (${n} available)`} onClick={() => { setPicked(picked === k ? null : k); setShout(null); }}>
+              Select one · {n} available
+            </button>
+            <img className="ov-art" src={CARD_FACE[k]} alt={CARD_INFO[k].name} draggable={false} />
+            <p>{CARD_INFO[k].blurb}</p>
+          </article>
+        ))}
+      </div>
+      <p className="ov-note">Required choice. No cancel.</p>
+    </section>
   );
 }
 
 /** 🧲 Tractor Snag: the victim (human) picks exactly `count` cards to discard. */
 function SnagModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c: Command) => void; humans?: number[] }) {
   const [picked, setPicked] = useState<CardKind[]>([]);
+  const nav = useRailNav();
+  const sig = game.phase === 'choice' && game.awaiting ? JSON.stringify(game.awaiting) : null;
+  useEffect(() => { setPicked([]); }, [sig]);
   if (game.phase !== 'choice' || game.awaiting?.type !== 'snag_discard') return null;
   const victim = game.players[game.awaiting.player];
   const count = Math.min(game.awaiting.count, handSize(game, victim.id));
@@ -694,47 +930,64 @@ function SnagModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c:
   const soloVictim = humans !== undefined && humans.length === 1 && humans.includes(victim.id);
   const available = (k: CardKind): number => victim.hand.filter((c) => c === k).length;
   const chosen = (k: CardKind): number => picked.filter((c) => c === k).length;
-  const toggle = (k: CardKind): void => {
-    if (chosen(k) > 0) setPicked(picked.filter((c) => c !== k));
-    else setPicked([...picked, ...Array(Math.min(count - picked.length, available(k))).fill(k) as CardKind[]]);
+  const addOne = (k: CardKind): void => {
+    if (picked.length < count && chosen(k) < available(k)) setPicked([...picked, k]);
+  };
+  const removeOne = (k: CardKind): void => {
+    const i = picked.indexOf(k);
+    if (i >= 0) setPicked(picked.filter((_, j) => j !== i));
   };
   return (
-    <div className="overlay">
-      <div className="modal">
-        {soloVictim ? (
-          <>
-            <h3>🧲 Tractor Snag!</h3>
-            <TimerBadge game={game} viewer={victim.id} />
-            <p className="hint">
-              Choose <b>{count} card{count > 1 ? 's' : ''} to discard</b> — you keep the rest
-              {game.pending?.growth ? <> (a ↪️ Deflector tightened the beam: keep {3 - (game.pending.growth ?? 0)})</> : null}.
-            </p>
-          </>
-        ) : (
-          <>
-            <h3>🧲 Tractor Snag</h3>
-            <p className="hint">Pass the device to <b>{victim.name}</b> — they discard {count} card{count > 1 ? 's' : ''} of their choice.</p>
-          </>
-        )}
-        <div className="bigpick">
-          {[...new Set(victim.hand)].map((k) => (
-            <BigCard
-              key={k}
-              kind={k}
-              on={chosen(k) > 0}
-              onClick={() => toggle(k)}
-              title={`${CARD_INFO[k].blurb} (click to select/deselect)`}
-              footer={chosen(k) > 0
-                ? `PICKED ${chosen(k)}/${available(k)} — CLICK TO RELEASE`
-                : available(k) > 1 ? `×${available(k)} · CLICK TO PICK` : 'CLICK TO PICK'}
-            />
-          ))}
+    <section className="lo-discard" data-kind="snag_discard" aria-label="Gameplay event">
+      <header className="dc-head">
+        <div>
+          <p className="dc-kicker">MANDATORY DECISION · PRIVATE</p>
+          <h1>🧲 Tractor Snag</h1>
+          <p>{soloVictim
+            ? <>Cargo bay seized. Choose exactly <b>{count} card{count > 1 ? 's' : ''}</b> to lose{game.pending?.growth ? <> — a ↪️ Deflector tightened the beam: keep {3 - (game.pending.growth ?? 0)}</> : null}.</>
+            : <>Pass the device to <b>{victim.name}</b> — they discard {count} card{count > 1 ? 's' : ''} of their choice.</>}</p>
         </div>
-        <button className="primary lo-btn" data-tone="primary" disabled={picked.length !== count} onClick={() => dispatch({ type: 'SNAG_DISCARD', player: victim.id, cards: picked })}>
-          Jettison {count} card{count > 1 ? 's' : ''} · picked {picked.length}/{count}
+        <OverlayTimer game={game} viewer={victim.id} className="dc-timer" />
+      </header>
+      <div className="dc-facts">
+        <div className="dc-fact"><span>Hand</span><strong>{handSize(game, victim.id)}</strong></div>
+        <div className="dc-fact"><span>Discard</span><strong>{count}</strong></div>
+        <div className="dc-fact"><span>Keep</span><strong>{handSize(game, victim.id) - count}</strong></div>
+      </div>
+      <div className="dc-bar">
+        <strong className="dc-summary" aria-live="polite">{picked.length} / {count} selected · {count - picked.length} remaining</strong>
+        <button
+          type="button"
+          className="lo-btn dc-confirm"
+          data-tone="primary"
+          disabled={picked.length !== count}
+          onClick={() => dispatch({ type: 'SNAG_DISCARD', player: victim.id, cards: picked })}
+        >
+          Jettison {count} card{count > 1 ? 's' : ''}
         </button>
       </div>
-    </div>
+      <p className="dc-status" role="status">Your selection is not a game action until confirmed.</p>
+      <div className="dc-nav">
+        <button type="button" className="lo-btn" aria-label="Browse previous cards" disabled={nav.edges.prev} onClick={() => nav.move(-1)}>Previous</button>
+        <span>Select individual copies with − / +</span>
+        <button type="button" className="lo-btn" aria-label="Browse next cards" disabled={nav.edges.next} onClick={() => nav.move(1)}>Next</button>
+      </div>
+      <div className="dc-rail" role="region" aria-label="Your cards" tabIndex={0} ref={nav.railRef} onScroll={nav.sync}>
+        {[...new Set(victim.hand)].map((k) => (
+          <article key={k} className="dc-card" data-card={k} data-selected={chosen(k) > 0}>
+            <h2>{CARD_INFO[k].name}</h2>
+            <div className="dc-step">
+              <button type="button" className="lo-btn" aria-label={`One fewer ${CARD_INFO[k].name}`} disabled={chosen(k) === 0} onClick={() => removeOne(k)}>−</button>
+              <div className="dc-qty">{chosen(k)} / {available(k)}</div>
+              <button type="button" className="lo-btn" aria-label={`One more ${CARD_INFO[k].name}`} disabled={picked.length >= count || chosen(k) >= available(k)} onClick={() => addOne(k)}>+</button>
+            </div>
+            <img className="dc-art" src={CARD_FACE[k]} alt={CARD_INFO[k].name} draggable={false} />
+            <p className="dc-rule">{CARD_INFO[k].blurb}</p>
+          </article>
+        ))}
+      </div>
+      <p className="dc-note">Required choice. No cancel.</p>
+    </section>
   );
 }
 
@@ -748,19 +1001,24 @@ function ScrapModal({ game, viewer }: { game: ClientGame; viewer?: number }) {
   if (!entry || revealed) return null;
   const cards = (entry.data?.cards ?? []) as CardKind[];
   return (
-    <div className="overlay">
-      <div className="modal">
-        <h3>🔧 Scrap peek</h3>
-        <p className="hint">Only {game.players[me].name} should look. The Component is spent; the top card stays in the deck.</p>
-        <div className="revealgrid">
-          {cards.length === 0 && <div className="bigcard ghosted"><div className="bigcopy"><strong>Nothing to see</strong><p>The deck is empty — tough scrap. The peek is spent.</p></div></div>}
-          {cards.map((c, i) => (
-            <BigCard key={i} kind={c} footer="TOP OF THE DECK" />
-          ))}
+    <section className="lo-overlays" data-kind="scrap_seen" aria-label="Gameplay event">
+      <header className="ov-head">
+        <div>
+          <p className="ov-kicker">PRIVATE REVEAL · READ ONLY</p>
+          <h1>🔧 Scrap peek</h1>
+          <p>Only {game.players[me].name} should look. The Component is spent; the top card stays in the deck.</p>
         </div>
-        <button className="primary lo-btn" data-tone="primary" onClick={() => setRevealed(true)}>Got it — hide</button>
+      </header>
+      <div className="ov-reveal">
+        <div className="ov-reveal-copy">
+          <p className="ov-kicker">TOP OF THE DECK · ORDER UNCHANGED</p>
+          <h2>{cards.length > 0 ? CARD_INFO[cards[0]].name : 'Nothing to see'}</h2>
+          <p>{cards.length > 0 ? CARD_INFO[cards[0]].blurb : 'The deck is empty — tough scrap. The peek is spent.'}</p>
+          <button type="button" className="lo-btn" data-tone="primary" onClick={() => setRevealed(true)}>Got it · hide</button>
+        </div>
+        {cards.length > 0 && <img className="ov-art" src={CARD_FACE[cards[0]]} alt={CARD_INFO[cards[0]].name} draggable={false} />}
       </div>
-    </div>
+    </section>
   );
 }
 

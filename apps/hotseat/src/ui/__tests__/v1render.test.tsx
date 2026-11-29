@@ -2,15 +2,15 @@
    Guards the QA-V-041/QA-V-044 port against runtime exceptions in every table phase. */
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { applyCommand, createGame } from '@last-orbit/game-core';
-import type { FactionId } from '@last-orbit/game-core';
+import { applyCommand, createGame, matchReport } from '@last-orbit/game-core';
+import type { FactionId, MatchReport } from '@last-orbit/game-core';
 
 vi.mock('../SolarScene', () => ({ default: () => null }));
 vi.mock('../../audio', () => ({ isMuted: () => true, startAudio: () => {}, toggleMuted: () => true, sfx: () => {}, LOG_SFX: {} }));
 
 import GameView from '../GameView';
 import Setup from '../Setup';
-import { Modals } from '../Overlays';
+import { Ceremony, Modals } from '../Overlays';
 
 const FACTIONS: (FactionId | null)[] = ['kitbash', 'rustborn', 'ringwall', null];
 const noop = () => {};
@@ -31,11 +31,16 @@ describe('V1 deck (approved design port)', () => {
     const html = renderToString(
       <GameView game={g} viewer={g.activePlayer} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
-    for (const s of ['table v1', 'YOUR HAND', 'handcard', 'handart', 'End turn · draw', 'FLIGHT LOG', 'CAPTAINS', 'SYSTEMS', 'SUN FURY', 'Your command']) {
+    for (const s of ['table v1', 'YOUR HAND', 'handcard', 'handart', 'End turn · draw', 'FLIGHT LOG', 'CAPTAINS', 'SYSTEMS', 'Sun Fury', 'Your command', 'lo-hud hudstrip', 'lo-nav-shell']) {
       expect(html).toContain(s);
     }
     expect(html).toContain('LO-CAPT-EARTH-AVATAR-V1.webp'); // fleet captain avatar in the rail
     expect(html).toContain('<svg'); // approved glyphs inline
+    // QA-G-013: the big viewer stays; the brand mark moved into the shared navigation
+    for (const s of ['bigslots', 'bigcard', 'COMMAND VIEW', 'lo-nav-shell']) {
+      expect(html).toContain(s);
+    }
+    expect(html).not.toContain('seldetail'); // the cramped select-detail is gone
   });
 
   it('renders the scenario panel for a waiting captain', () => {
@@ -46,6 +51,7 @@ describe('V1 deck (approved design port)', () => {
     );
     expect(html).toContain('SCENARIO');
     expect(html).toContain('is plotting a course');
+    expect(html).toContain('bigcard detail scenario'); // QA-G-013: the waiting scenario is a big card
     expect(html).not.toContain('YOUR HAND');
   });
 
@@ -65,9 +71,25 @@ describe('V1 deck (approved design port)', () => {
     }
   });
 
+  it('renders the ending ceremony for both outcomes (QA-G-013)', () => {
+    const { g } = gameWithAttack();
+    const report: MatchReport = matchReport(g);
+    // Defeat: nobody wins → the muted, non-gold variant
+    const defeat = renderToString(<Ceremony game={g} report={report} onNewGame={noop} />);
+    for (const s of ['overlay ceremony', 'ceremony-board defeat', 'defeatline', 'kicker', 'ceremstats', 'ceremstat', 'Export metrics JSON']) {
+      expect(defeat).toContain(s);
+    }
+    // Victory: seat 0 (Kit Bash) wins → full-art result portrait + serif headline
+    const win = { ...g, winner: 0 as number | null };
+    const victory = renderToString(<Ceremony game={win} report={report} onNewGame={noop} />);
+    for (const s of ['lo-portrait-frame', 'data-portrait-size="result"', 'homeworldtag', 'wins', 'the Grand Solar Rally', 'realm']) {
+      expect(victory).toContain(s);
+    }
+  });
+
   it('renders the hero menu and the table setup', () => {
     const hero = renderToString(<Setup onStart={noop} onOnline={noop} />);
-    for (const s of ['screen hero v1', 'LO-UI-MENU-BG-002.webp', 'mode primary', 'Solo vs AI', 'Pass-and-play', 'Online', 'PREMIUM CLASSIC / RELEASE 1']) {
+    for (const s of ['screen hero v1', 'LO-UI-MENU-BG-002.webp', 'mode primary', 'Solo vs AI', 'Pass-and-play', 'Online', 'PREMIUM CLASSIC / RELEASE 1', 'starfield', 'lo-nav-shell', 'LO-BRAND-11-HERO-WORDMARK', 'hero-title']) {
       expect(hero).toContain(s);
     }
   });

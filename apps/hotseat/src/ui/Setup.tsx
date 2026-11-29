@@ -6,11 +6,14 @@ import Codex, { CIVS } from './Codex';
 import { FACTION_LABEL, FACTION_POWER } from './factions';
 import { isMuted, startAudio, toggleMuted } from '../audio';
 import Glyph from './Glyph';
+import GameHeader, { type HeaderAction } from './Header';
 import ReviewFooter from './ReviewFooter';
-import { CAPTAIN_PORTRAIT } from './visualAssets';
+import { CAPTAIN_PORTRAIT, CAPTAIN_AVATAR } from './visualAssets';
 
 const AI_NAMES = ['Vega', 'Sirius', 'Altair', 'Rigel', 'Deneb'];
 const MENU_BG = '/visual/LO-UI-MENU-BG-002.webp';
+/** Brand 11 metallic hero wordmark (task 03 / QA-V-052, import-log #5) — intrinsic 720×210. */
+const BRAND_HERO = '/visual/LO-BRAND-11-HERO-WORDMARK.svg';
 const asStyle = (vars: Record<string, string>) => vars as CSSProperties;
 
 /**
@@ -51,33 +54,25 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
     setBriefing(false);
   };
 
-  const soundBtn = (
-    <button className="ghost" onClick={toggleSound} title={muted ? 'Ambient music off — click to enable' : 'Ambient music on — click to mute'}>
-      <Glyph id={muted ? 'sound-off' : 'sound-on'} label={muted ? 'Sound off' : 'Sound on'} />
-    </button>
-  );
-  const util = (
-    <div className="utility">
-      {soundBtn}
-      <button className="ghost" onClick={() => setBriefing(true)} title="Rules, goal and card reference"><Glyph id="help" label="" /><span>Briefing</span></button>
-      <button className="ghost" onClick={() => setCivs(true)} title="The eight civilizations of the Grand Solar Rally"><Glyph id="civilizations" label="" /><span>Civilizations</span></button>
-      {step === 'table' && (
-        <button className="ghost" onClick={() => setStep('menu')} title="Back to the title screen"><Glyph id="back" label="" /><span>Menu</span></button>
-      )}
-    </div>
-  );
+  // Header 13 shared navigation (task 05): one instance, real callbacks only.
+  const onHeaderAction = (a: HeaderAction) => {
+    if (a === 'sound') { startAudio(); setMuted(toggleMuted()); }
+    else if (a === 'briefing') setBriefing(true);
+    else if (a === 'civilizations') setCivs(true);
+    else if (a === 'menu') setStep('menu');
+  };
 
   if (step === 'menu') {
     return (
-      <div className="screen hero v1" style={asStyle({ '--bgimg': `url(${MENU_BG})` })}>
-        <header className="topbar">
-          <div className="brand"><Glyph id="brand" label="Last Orbit" /><span>LAST ORBIT</span></div>
-          {util}
-        </header>
+      <div className="screen hero v1 lo-controls" style={asStyle({ '--bgimg': `url(${MENU_BG})` })}>
+        <div className="starfield" aria-hidden="true"><i /><i /><i /></div>
+        <GameHeader context="menu" muted={muted} onAction={onHeaderAction} />
         <main className="hero-main">
           <div className="hero-copy">
             <div className="micro">The Grand Solar Rally</div>
-            <h1>LAST<br />ORBIT</h1>
+            {/* Menu 12 (task 04): the metallic Brand 11 wordmark replaces the system-font
+                title — readable text via alt, never baked into the background art. */}
+            <h1 className="hero-title"><img src={BRAND_HERO} alt="LAST ORBIT" width={720} height={210} /></h1>
             <p className="subtitle">One final lap around the Sun</p>
             <p className="intro">Eight civilizations. One volatile star. Play your hand, outwit the other captains, and be the last flagship still flying.</p>
             <div className="modes">
@@ -107,11 +102,8 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
   const factionStyle = (id: FactionId | null) => asStyle({ '--faction': id ? FACTION_POWER[id].color : '#e5c08b' });
 
   return (
-    <div className="setup v1">
-      <header className="topbar">
-        <div className="brand"><Glyph id="brand" label="Last Orbit" /><span>LAST ORBIT</span></div>
-        {util}
-      </header>
+    <div className="setup v1 lo-controls">
+      <GameHeader context="setup" muted={muted} onAction={onHeaderAction} />
       <main className="setup-main">
         <div className="setup-title">
           <div>
@@ -125,15 +117,23 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
             <div className="panelhead"><strong>THE TABLE</strong><span className="small">ACTIVE SEAT</span></div>
             <div className="panelbody">
               <label className="control">Captains
-                <select value={count} onChange={(e) => { const n = Number(e.target.value); setCount(n); setEditing((i) => Math.min(i, n - 1)); }}>
+                <select className="lo-field" value={count} onChange={(e) => { const n = Number(e.target.value); setCount(n); setEditing((i) => Math.min(i, n - 1)); }}>
                   {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
               <div className="seats">
                 {Array.from({ length: count }, (_, i) => (
-                  <button key={i} className={`seat ${editing === i ? 'on' : ''}`} onClick={() => setEditing(i)} title={`Edit seat ${i + 1}`}>
+                  <button
+                    key={i}
+                    className={`seat lo-choice ${editing === i ? 'on' : ''}`}
+                    aria-pressed={editing === i}
+                    onClick={() => setEditing(i)}
+                    title={`Edit seat ${i + 1}`}
+                  >
+                    {/* Portrait 16 contract: compact seat identity uses the square 512 avatar,
+                        never the full portrait squeezed into a thumb. */}
                     {factions[i]
-                      ? <img src={CAPTAIN_PORTRAIT[factions[i] as FactionId]} alt="" loading="lazy" />
+                      ? <img src={CAPTAIN_AVATAR[factions[i] as FactionId]} alt="" loading="lazy" />
                       : <Glyph id={seatIsHuman(i) ? 'human' : 'bot'} label="" />}
                     <span>
                       <strong>{seatName(i)}</strong>
@@ -144,22 +144,22 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
               </div>
               {seatIsHuman(editing) && (
                 <label className="control">{mode === 'solo' ? 'Your captain name' : `Captain ${editing + 1} name`}
-                  <input value={names[editing] ?? ''} placeholder={`Captain ${editing + 1}`} onChange={(e) => setNames((ns) => ns.map((n, j) => (j === editing ? e.target.value : n)))} />
+                  <input className="lo-field" value={names[editing] ?? ''} placeholder={`Captain ${editing + 1}`} onChange={(e) => setNames((ns) => ns.map((n, j) => (j === editing ? e.target.value : n)))} />
                 </label>
               )}
               <div className="micro" style={{ margin: '8px 0 2px' }}>Optional modules</div>
-              <label className="check">
+              <label className="check lo-check">
                 <input type="checkbox" checked={sunFury} onChange={(e) => setSunFury(e.target.checked)} />
                 <span>Sun Fury<small>Every contained ☀️ enrages the Sun (+1 Fury) — contained ruptures must go back near the top. The Sun ends the race faster.</small></span>
               </label>
-              <label className="check">
+              <label className="check lo-check">
                 <input type="checkbox" checked={derelicts} onChange={(e) => setDerelicts(e.target.checked)} />
                 <span>Derelict Interference<small>Eliminated captains keep one revenge Override — a Final Transmission.</small></span>
               </label>
               <div className="micro" style={{ margin: '10px 0 2px' }}>Galaxy seed</div>
               <div className="seedrow">
-                <input type="number" value={seed} min={1} onChange={(e) => setSeed(Number(e.target.value) || 1)} />
-                <button className="mini" onClick={() => setSeed(Math.floor(Math.random() * 100000) + 1)} title="Spin a fresh galaxy">🎲 new galaxy</button>
+                <input className="lo-field" type="number" value={seed} min={1} onChange={(e) => setSeed(Number(e.target.value) || 1)} />
+                <button className="mini lo-btn" data-tone="quiet" onClick={() => setSeed(Math.floor(Math.random() * 100000) + 1)} title="Spin a fresh galaxy">🎲 new galaxy</button>
               </div>
               <p className="hint">Same number, same luck, every time — share a seed to race the exact same race again.</p>
             </div>
@@ -167,19 +167,23 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
           <section className="panel">
             <div className="panelhead"><strong>FACTION SELECTION</strong><span className="small">{seatName(editing).toUpperCase()} · SEAT {editing + 1}</span></div>
             <div className="fleet-grid">
-              <button className={`fleet ${f === null ? 'on' : ''}`} onClick={() => setFactions((fs) => fs.map((x, j) => (j === editing ? null : x)))}>
+              <button className={`fleet lo-choice ${f === null ? 'on' : ''}`} aria-pressed={f === null} onClick={() => setFactions((fs) => fs.map((x, j) => (j === editing ? null : x)))}>
                 <Glyph id="human" label="" /><strong>Classic</strong><small>Tested vanilla seat</small>
               </button>
               {(Object.keys(FACTION_LABEL) as FactionId[]).map((id) => (
-                <button key={id} className={`fleet ${f === id ? 'on' : ''}`} style={factionStyle(id)} onClick={() => setFactions((fs) => fs.map((x, j) => (j === editing ? id : x)))}>
+                <button key={id} className={`fleet lo-choice ${f === id ? 'on' : ''}`} style={factionStyle(id)} aria-pressed={f === id} onClick={() => setFactions((fs) => fs.map((x, j) => (j === editing ? id : x)))}>
                   <Glyph id={id} label="" /><strong>{FACTION_POWER[id].planet}</strong><small>{FACTION_POWER[id].name}</small>
                 </button>
               ))}
             </div>
             <div className="detail" style={factionStyle(f)}>
-              <div className="portrait">
-                {f ? <img className="full" src={CAPTAIN_PORTRAIT[f]} alt={meta?.planet ?? ''} /> : <Glyph id="brand" className="symbol" label="" />}
-              </div>
+              {/* Portrait 16 (task 08): full 600×800 source art in its frame — contain,
+                  never cover-cropped; the Classic seat keeps the neutral brand glyph. */}
+              <span className="lo-portrait-frame" data-portrait-size="setup">
+                {f
+                  ? <img className="lo-portrait-image" width={600} height={800} src={CAPTAIN_PORTRAIT[f]} alt={meta?.planet ?? ''} />
+                  : <Glyph id="brand" className="symbol" label="Classic seat" />}
+              </span>
               <div className="detail-copy">
                 <div className="micro">{f ? `Fleet · ${meta?.planet}` : 'Classic seat'}</div>
                 <h3>{f ? civ?.name ?? meta?.planet : 'Classic captain'}</h3>
@@ -197,7 +201,7 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
           <p>{mode === 'solo'
             ? `You fly the first seat; ${count - 1} AI captain${count > 2 ? 's take' : ' takes'} the rest — watch their moves in the flight log.`
             : 'One device, passed between captains — private hands stay hidden behind the handoff gate.'}</p>
-          <button className="cta" onClick={begin}>Begin the Rally →</button>
+          <button className="cta lo-btn" data-tone="primary" onClick={begin}>Begin the Rally →</button>
         </div>
       </main>
       {briefing && <Briefing onClose={closeBriefing} sunFury={sunFury} derelicts={derelicts} />}

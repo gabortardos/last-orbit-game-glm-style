@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { FactionId } from '@last-orbit/game-core';
-import { CAPTAIN_PORTRAIT, ENV_THUMB } from './visualAssets';
+import { CAPTAIN_PORTRAIT, CAPTAIN_AVATAR, ENV_THUMB } from './visualAssets';
 import Glyph from './Glyph';
 
 /** Civilization Codex — the bible (`docs/14`) living on the game screen, so any player
@@ -195,7 +195,10 @@ export default function Codex({ onClose }: { onClose: () => void }) {
               return (
                 <div key={c.origin} className={`civcard ${c.playable ? 'pilot' : ''}`}>
                   <span className="civbg" style={{ backgroundImage: `url(${ENV_THUMB[f]})` }} aria-hidden="true" />
-                  <img className="civface" src={CAPTAIN_PORTRAIT[f]} alt="" loading="lazy" />
+                  {/* Portrait 16 (task 08): full `codex` frame — the whole 600×800 art, contain. */}
+                  <span className="lo-portrait-frame" data-portrait-size="codex">
+                    <img className="lo-portrait-image" width={600} height={800} src={CAPTAIN_PORTRAIT[f]} alt="" loading="lazy" />
+                  </span>
                   <h4><Glyph id={f} label="" /> {c.name} <span className="dim">· {c.origin}</span></h4>
                   <p>{c.direction}</p>
                   <p className="dim">Comedy well: {c.hook}</p>
@@ -206,16 +209,28 @@ export default function Codex({ onClose }: { onClose: () => void }) {
             })}
           </div>
 
-          {SHEETS.map((sh) => (
-            <section key={sh.id} className="brief">
-              <h3><img className="avatar" src={CAPTAIN_PORTRAIT[ORIGIN_FACTION[sh.id.charAt(0).toUpperCase() + sh.id.slice(1)] ?? 'flareskip']} alt="" loading="lazy" />{sh.title}</h3>
-              {sh.paras.map((p, i) => (
-                <p key={i} className={p.dim ? 'dim' : ''}>{p.b && <b>{p.b} </b>}{p.text}</p>
-              ))}
-            </section>
-          ))}
+          {SHEETS.map((sh) => {
+            // Portrait 16 contract: no silent `?? 'flareskip'` mapping — an unresolvable
+            // sheet id gets the neutral brand glyph, never a wrong captain's face.
+            const sheetFaction = ORIGIN_FACTION[sh.id.charAt(0).toUpperCase() + sh.id.slice(1)];
+            return (
+              <section key={sh.id} className="brief">
+                <h3>
+                  {sheetFaction ? (
+                    <span className="lo-portrait-frame" data-portrait-size="avatar">
+                      <img className="lo-portrait-image" width={512} height={512} src={CAPTAIN_AVATAR[sheetFaction]} alt="" loading="lazy" />
+                    </span>
+                  ) : <Glyph id="brand" label="" />}
+                  {sh.title}
+                </h3>
+                {sh.paras.map((p, i) => (
+                  <p key={i} className={p.dim ? 'dim' : ''}>{p.b && <b>{p.b} </b>}{p.text}</p>
+                ))}
+              </section>
+            );
+          })}
         </div>
-        <button className="primary" onClick={onClose}>Back to the race</button>
+        <button className="primary lo-btn" data-tone="primary" onClick={onClose}>Back to the race</button>
       </div>
     </div>
   );

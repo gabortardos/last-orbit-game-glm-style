@@ -12,6 +12,7 @@ import ReviewFooter from './ReviewFooter';
 import Glyph from './Glyph';
 import Briefing from './Briefing';
 import Codex from './Codex';
+import GameHeader, { type HeaderContext } from './Header';
 import { CARD_FACE, CARD_BACK, CAPTAIN_AVATAR } from './visualAssets';
 import { FACTION_POWER } from './factions';
 
@@ -123,38 +124,62 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const pips = Array.from({ length: 5 }, (_, i) => <i key={i} className={i < game.sunFury ? 'on' : ''} />);
 
   return (
-    <div className="table v1">
+    <div className="table v1 lo-controls">
       {/* D-038 rung 1: the solar system glows behind the deck (pure UI, lazy chunk) */}
       <Suspense fallback={null}>
         <SolarScene game={game} />
       </Suspense>
-      <header className="top">
-        <div className="brand"><Glyph id="brand" label="Last Orbit" /><span>LAST ORBIT<small>GRAND SOLAR RALLY</small></span></div>
-        <div className="hud">
-          <span className="hudstat" title="Draw pile — face down. Drawing is how a ☀️ finds you."><Glyph id="deck" label="Draw pile" />Deck <b>{deckSize(game)}</b><img src={CARD_BACK} alt="" /></span>
-          <span className="hudstat" title={topDiscard ? `Discard pile — top: ${CARD_INFO[topDiscard].name}` : 'Discard pile — empty'}>
-            <Glyph id="discard" label="Discard pile" />Discard <b>{game.discard.length}</b>{topDiscard && <img src={CARD_FACE[topDiscard]} alt="" />}
-          </span>
-          <span className="hudstat" title="Solar Ruptures still hidden in the deck"><Glyph id="rupture" label="Ruptures left" />Ruptures left <b>{rupturesLeft}</b></span>
-          <span className="hudstat">Turn <b>{game.turnCount}</b></span>
-          <span className="hudstat">Direction <b>{game.direction === 1 ? '↻' : '↺'}</b></span>
+      <GameHeader
+        context={(game.phase === 'reaction' ? 'reaction'
+          : game.phase === 'choice' ? 'choice'
+            : game.phase === 'game_over' ? 'results'
+              : myTurn ? 'command' : 'waiting') as HeaderContext}
+        phaseText={phaseText}
+        muted={muted}
+        onAction={(a) => {
+          if (a === 'sound') { startAudio(); setMuted(toggleMuted()); }
+          else if (a === 'briefing') setHelp(true);
+          else if (a === 'civilizations') setCivs(true);
+          else if (a === 'new-game') onNewGame();
+        }}
+      />
+
+      {/* HUD 17 (task 09 / QA-V-058): one public systems strip — exact engine counts,
+          the public top-discard name, real direction words, conditional Fury (numeric +
+          pips) and the engine-owned timer slot. Never any hidden-deck content. */}
+      <div className="lo-hud hudstrip">
+        <div className="systems" style={{ '--metric-count': (game.config.modules.sunFury ? 6 : 5) + (game.timer ? 1 : 0) } as CSSProperties}>
+          <div className="metric" title="Draw pile — face down. Drawing is how a ☀️ finds you.">
+            <Glyph id="deck" label="Draw pile" />
+            <div><span className="value">{deckSize(game)}</span><span className="label">Deck</span></div>
+            <img src={CARD_BACK} alt="" />
+          </div>
+          <div className="metric" title={topDiscard ? `Discard pile — top: ${CARD_INFO[topDiscard].name}` : 'Discard pile — empty'}>
+            <Glyph id="discard" label="Discard pile" />
+            <div><span className="value">{game.discard.length}</span><span className="label">Discard</span><span className="top-discard">{topDiscard ? CARD_INFO[topDiscard].name : 'Empty pile'}</span></div>
+            {topDiscard && <img src={CARD_FACE[topDiscard]} alt={CARD_INFO[topDiscard].name} />}
+          </div>
+          <div className="metric" title="Solar Ruptures still hidden in the deck">
+            <Glyph id="rupture" label="Ruptures left" />
+            <div><span className="value">{rupturesLeft}</span><span className="label">Ruptures left</span></div>
+          </div>
+          <div className="metric">
+            <Glyph id="timer" label="Turn" />
+            <div><span className="value">{game.turnCount}</span><span className="label">Turn</span></div>
+          </div>
+          <div className="metric" title="Play direction around the table">
+            <Glyph id={game.direction === 1 ? 'forward' : 'back'} label="Direction" />
+            <div><span className="value long">{game.direction === 1 ? 'Clockwise ↻' : 'Counter-clockwise ↺'}</span><span className="label">Direction</span></div>
+          </div>
           {game.config.modules.sunFury && (
-            <span className="hudstat" title={`Sun Fury ${game.sunFury}/5 — from Fury 2 a contained ☀️ must go back within the top 15 cards (3 → 10, 4 → 7, 5 → 5).`}>
-              <Glyph id="sun-fury" label="Sun Fury" /><span className="pips">{pips}</span>
-            </span>
+            <div className="metric" title={`Sun Fury ${game.sunFury}/5 — from Fury 2 a contained ☀️ must go back within the top 15 cards (3 → 10, 4 → 7, 5 → 5).`}>
+              <Glyph id="sun-fury" label="Sun Fury" />
+              <div><span className="value">{game.sunFury}/5</span><span className="label">Sun Fury</span><span className="pips">{pips}</span></div>
+            </div>
           )}
-          <TimerBadge game={game} viewer={viewer} hud />
+          {game.timer && <div className="metric timercell"><TimerBadge game={game} viewer={viewer} hud /></div>}
         </div>
-        <div className="hud">
-          <button ref={civsBtn} className="ghost" onClick={() => setCivs(true)} title="The eight civilizations of the Grand Solar Rally — lore, comedy wells, real planet facts"><Glyph id="civilizations" label="" /><span>Civs</span></button>
-          <button ref={helpBtn} className="ghost" onClick={() => setHelp(true)} title="Rules, goal and card reference"><Glyph id="help" label="" /><span>Help</span></button>
-          <button className="ghost" onClick={onNewGame} title="Back to the table configuration"><Glyph id="back" label="" /><span>New game</span></button>
-          <button className="ghost" onClick={() => { startAudio(); setMuted(toggleMuted()); }} title={muted ? 'Ambient music off — click to enable' : 'Ambient music on — click to mute'}>
-            <Glyph id={muted ? 'sound-off' : 'sound-on'} label={muted ? 'Sound off' : 'Sound on'} />
-          </button>
-          <span className="phase">{phaseText}</span>
-        </div>
-      </header>
+      </div>
 
       <div className="layout">
         <aside className="rail">
@@ -233,31 +258,51 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
               </div>
               <p className="handnote">Select a card to read it, then act. Matching Components in pairs steal; a lone Component scraps for a peek at the deck.</p>
 
-              {sel && selInfo && (
-                <div className="seldetail" style={asStyle({ '--accent': ACCENT[CATEGORY[sel]] })}>
-                  <img className="selected-art" src={CARD_FACE[sel]} alt={selInfo.name} />
-                  <div>
-                    <div className="sel-title"><Glyph id={sel} label="" /><div><small>{CATEGORY_LABEL[CATEGORY[sel]]} · {timing(sel)}</small><h3>{selInfo.name}{selN > 1 ? ` ×${selN}` : ''}</h3></div></div>
+              {/* QA-G-013: the big viewer — one full-size slot per hand card under the hand
+                  (face + name + rules copy, never cropped or shrunken); the selected card
+                  widens into the detail console with its actions. Nothing to read? The strip
+                  still fills the row so the layout never jumps. */}
+              <div className="bigslots" role="group" aria-label="COMMAND VIEW — every card at full size">
+                {handKinds.map((k) => {
+                  const n = me.hand.filter((c) => c === k).length;
+                  return (
+                    <button
+                      key={`big-${k}`}
+                      className={`bigcard ${sel === k ? 'on' : ''}`}
+                      style={asStyle({ '--accent': ACCENT[CATEGORY[k]] })}
+                      aria-pressed={sel === k}
+                      title={`${CARD_INFO[k].name} — ${timing(k)}. ${CARD_INFO[k].blurb}`}
+                      onClick={() => { setSelected(k); setChoosing(null); }}
+                    >
+                      <img className="face" src={CARD_FACE[k]} alt={CARD_INFO[k].name} loading="lazy" draggable={false} />
+                      {n > 1 && <span className="qty">×{n}</span>}
+                      <div className="bigcopy"><strong>{CARD_INFO[k].name}</strong><small>{timing(k)}</small></div>
+                    </button>
+                  );
+                })}
+                {sel && selInfo && (
+                  <article className="bigcard detail" style={asStyle({ '--accent': ACCENT[CATEGORY[sel]] })}>
+                    <div className="dethead"><Glyph id={sel} label="" /><div><small>{CATEGORY_LABEL[CATEGORY[sel]]} · {timing(sel)}</small><h3>{selInfo.name}{selN > 1 ? ` ×${selN}` : ''}</h3></div></div>
                     <p className="copy">{selInfo.blurb}</p>
                     <div className="actions">
                       {!selInfo.playableInCommand && <button disabled>{timing(sel)}</button>}
                       {selInfo.playableInCommand && selInfo.pairable && selN === 1 && (
-                        <button className="primary" onClick={() => play([sel])}>Scrap one · peek at the deck</button>
+                        <button className="primary lo-btn" data-tone="primary" onClick={() => play([sel])}>Scrap one · peek at the deck</button>
                       )}
                       {selInfo.playableInCommand && selInfo.pairable && selN >= 2 && (
                         <>
-                          <button className="primary" onClick={() => setChoosing([sel, sel])}>Play matching pair · steal</button>
+                          <button className="primary lo-btn" data-tone="primary" onClick={() => setChoosing([sel, sel])}>Play matching pair · steal</button>
                           <button onClick={() => play([sel])}>Scrap one · peek</button>
                         </>
                       )}
                       {selInfo.playableInCommand && !selInfo.pairable && sel === 'salvage' && (
-                        <button className="primary" disabled={salvageOptions.length === 0} onClick={() => setChoosing(['salvage'])}>Salvage from the discard →</button>
+                        <button className="primary lo-btn" data-tone="primary" disabled={salvageOptions.length === 0} onClick={() => setChoosing(['salvage'])}>Salvage from the discard →</button>
                       )}
                       {selInfo.playableInCommand && !selInfo.pairable && TARGETED.includes(sel) && (
-                        <button className="primary" onClick={() => setChoosing([sel])}>Play · choose a target →</button>
+                        <button className="primary lo-btn" data-tone="primary" onClick={() => setChoosing([sel])}>Play · choose a target →</button>
                       )}
                       {selInfo.playableInCommand && !selInfo.pairable && sel !== 'salvage' && !TARGETED.includes(sel) && (
-                        <button className="primary" onClick={() => play([sel])}>Play {selInfo.name}</button>
+                        <button className="primary lo-btn" data-tone="primary" onClick={() => play([sel])}>Play {selInfo.name}</button>
                       )}
                     </div>
                     {choosing && choosing.length === 1 && choosing[0] === 'salvage' && (
@@ -279,9 +324,9 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                         <button className="ghost" onClick={() => setChoosing(null)}>Cancel</button>
                       </div>
                     )}
-                  </div>
-                </div>
-              )}
+                  </article>
+                )}
+              </div>
 
               {/* D-031 ♂ Mars: once-per-match free grab from the discard pile, opened as a
                   reaction window so one 📡 can cancel it (the run is spent either way). */}
@@ -291,7 +336,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   {salvageOptions.map((k) => (
                     <button
                       key={`rust-${k}`}
-                      className="mini flarebtn"
+                      className="mini lo-btn flarebtn"
                       title={`${CARD_INFO[k].blurb}\n(Faction power: take this card into your hand for free — opens a reaction window first.)`}
                       onClick={() => dispatch({ type: 'RUST_RUN', player: viewer, card: k })}
                     >
@@ -309,7 +354,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   {(['coolant', 'hull'] as const).filter((k) => me.hand.includes(k)).map((k) => (
                     <button
                       key={`bash-${k}`}
-                      className="mini flarebtn"
+                      className="mini lo-btn flarebtn"
                       title={`${CARD_INFO[k].blurb}\n(Faction power: play this single Component as a completed matching pair — siphon 1 random card from a chosen captain. One 📡 cancels the siphon; the victim may ↪️ it onward; the power is spent either way.)`}
                       onClick={() => setBashKind(k)}
                     >
@@ -324,7 +369,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   {aliveOthers.map((p) => (
                     <button
                       key={`bash-at-${p.id}`}
-                      className="mini flarebtn"
+                      className="mini lo-btn flarebtn"
                       title={`Steal 1 random card from ${p.name}'s hand as a completed pair (one 📡 cancels; they may ↪️ it onward).`}
                       onClick={() => { dispatch({ type: 'KIT_BASH', player: viewer, card: bashKind, target: p.id }); setBashKind(null); }}
                     >
@@ -341,7 +386,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                 <div className="chooser">
                   <span className="hint">♆ Deep Sight — peek at the top 3 cards, free (once per match):</span>
                   <button
-                    className="mini flarebtn"
+                    className="mini lo-btn flarebtn"
                     title="Faction power: privately view the top 3 cards of the deck, in order — a Deep-Space Scan without spending the card. Only you see them; the deck does not change."
                     onClick={() => dispatch({ type: 'DEEP_SIGHT', player: viewer })}
                   >
@@ -355,7 +400,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   <strong>{me.name} — Command Phase</strong>
                   <p>Play any number of cards, then draw to end the turn. Drawing is the only way a ☀️ finds you.</p>
                 </div>
-                <button className="primary" onClick={() => dispatch({ type: 'END_TURN_DRAW', player: viewer })}>End turn · draw</button>
+                <button className="primary lo-btn" data-tone="primary" onClick={() => dispatch({ type: 'END_TURN_DRAW', player: viewer })}>End turn · draw</button>
               </div>
               {error && <div className="outcome red">{error}</div>}
             </section>
@@ -364,13 +409,14 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           {!myTurn && (
             <section className="panel">
               <div className="panelhead"><span>SCENARIO</span><span className="small">THE GRAND SOLAR RALLY</span></div>
-              <div className="mapfoot">
-                <div>
-                  <div className="badge">Turn {game.turnCount} · {game.direction === 1 ? 'clockwise ↻' : 'counter-clockwise ↺'}</div>
-                  <h2>{active.name} is plotting a course…</h2>
-                  <p>The living solar system behind the table is the race. Play your hand, outwit the other captains — be the last flagship still flying.</p>
-                </div>
-                <TimerBadge game={game} viewer={viewer} />
+              <div className="bigslots waiting">
+                <article className="bigcard detail scenario">
+                  <div className="dethead"><Glyph id="rupture" label="" /><div><small>Turn {game.turnCount} · {game.direction === 1 ? 'clockwise ↻' : 'counter-clockwise ↺'}</small><h2>{active.name} is plotting a course…</h2></div></div>
+                  <p className="copy">The living solar system behind the table is the race. Play your hand, outwit the other captains — be the last flagship still flying.</p>
+                  <div className="actions"><TimerBadge game={game} viewer={viewer} /></div>
+                </article>
+                <div className="bigslot ghost" aria-hidden="true" />
+                <div className="bigslot ghost" aria-hidden="true" />
               </div>
             </section>
           )}
@@ -383,10 +429,12 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
 
       <Modals game={game} dispatch={dispatch} report={report} onNewGame={onNewGame} viewer={viewer} humans={humans} remote={remote} />
 
-      {/* D-023: help + codex stay reachable above every window, even mid-reaction */}
+      {/* D-023: help + codex stay reachable above every window, even mid-reaction.
+          These are also the A15 focus-return targets now that the header moved into
+          the shared navigation (the refs used to sit on the old top-bar buttons). */}
       <div className="cornerctl">
-        <button className="ghost" onClick={() => setCivs(true)} title="Civilization codex — open any time, even mid-window"><Glyph id="civilizations" label="Civilizations" /></button>
-        <button className="ghost" onClick={() => setHelp(true)} title="Rules & card reference — open any time, even mid-window"><Glyph id="help" label="Help" /></button>
+        <button ref={civsBtn} className="ghost" onClick={() => setCivs(true)} title="Civilization codex — open any time, even mid-window"><Glyph id="civilizations" label="Civilizations" /></button>
+        <button ref={helpBtn} className="ghost" onClick={() => setHelp(true)} title="Rules & card reference — open any time, even mid-window"><Glyph id="help" label="Help" /></button>
       </div>
       {help && <Briefing onClose={() => { setHelp(false); helpBtn.current?.focus(); }} sunFury={game.config.modules.sunFury} derelicts={game.config.modules.derelicts} />}
       {civs && <Codex onClose={() => { setCivs(false); civsBtn.current?.focus(); }} />}

@@ -271,3 +271,203 @@
   .v1 .footer-action { flex-wrap: wrap; } .v1 .cta { width: 100%; }
   .v1 .modal { padding: 14px; }
 }
+
+/* ============ QA-G-013 review pass — owner feedback after the first V1 game ============
+   1 · serif brand wordmark + vector orbit mark (the pictogram read as an eyeball)
+   2 · hand cards stop shrinking below readability (horizontal rail, fixed min width)
+   3 · the big viewer: full-height card slots under the hand + detail console */
+
+/* --- 1 · brand --- */
+.v1 .brand .brandmark { color: var(--gold); flex: none; filter: drop-shadow(0 1px 6px rgba(229, 192, 139, 0.3)); }
+.v1 .top .brand .brandmark { width: 34px; height: 34px; }
+.v1 .topbar .brand .brandmark { width: 30px; height: 30px; }
+.v1 .brand > span { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: 17px; letter-spacing: 4.5px; color: var(--ink); }
+.v1 .brand small { font-family: 'Segoe UI', system-ui, sans-serif; }
+.v1 .hero h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; letter-spacing: 1px; }
+
+/* --- 2 · the hand rail: fixed minimum card width, scrolls when it must --- */
+.v1 .hand { display: flex; gap: 9px; overflow-x: auto; padding: 10px; scrollbar-width: thin; }
+.v1 .hand .handcard { flex: 0 0 clamp(160px, 15vw, 200px); }
+
+/* --- 3 · the big viewer under the hand (also the waiting scenario) --- */
+.v1 .bigslots { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; padding: 2px 12px 12px; align-items: stretch; }
+.v1 .bigslot.ghost { border: 1px dashed #3d5266; border-radius: 6px; min-height: 110px; opacity: 0.3; }
+.v1 .bigcard { position: relative; display: flex; gap: 10px; align-items: stretch; text-align: left; padding: 8px; background: linear-gradient(180deg, rgba(28, 42, 56, 0.92), rgba(10, 18, 28, 0.94)); border: 1px solid var(--accent, #a3c4e6); border-radius: 6px; color: var(--ink); font: inherit; }
+.v1 button.bigcard { cursor: pointer; }
+.v1 button.bigcard:hover { border-color: var(--gold); }
+.v1 .bigcard.on { box-shadow: 0 0 0 2px var(--gold), 0 8px 22px rgba(0, 0, 0, 0.5); }
+.v1 .bigcard.ghosted { opacity: 0.75; }
+.v1 .bigcard > .face { width: 132px; aspect-ratio: 5 / 7; object-fit: contain; background: radial-gradient(ellipse, #344c61, #101c29); border-radius: 4px; flex: none; align-self: flex-start; }
+.v1 .bigcard .bigcopy { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 4px 2px; }
+.v1 .bigcard .bigcopy strong { font-size: 15px; color: #f0f3f5; }
+.v1 .bigcard .bigcopy small { color: var(--accent, #a3c4e6); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.v1 .bigcard .bigcopy p { margin: 0; font-size: 12px; line-height: 1.5; color: #c8d6e5; }
+.v1 .bigcard .qty { top: 10px; right: 10px; }
+.v1 .bigcard.detail { grid-column: 1 / -1; flex-direction: column; gap: 10px; padding: 12px; background: linear-gradient(180deg, rgba(30, 45, 60, 0.96), rgba(10, 18, 28, 0.97)); }
+.v1 .bigcard.detail .dethead { display: flex; gap: 12px; align-items: flex-start; }
+.v1 .bigcard.detail .dethead .icon { width: 42px; height: 42px; color: var(--accent, #a3c4e6); flex: none; }
+.v1 .bigcard.detail .dethead small { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent, #a3c4e6); }
+.v1 .bigcard.detail .dethead h2, .v1 .bigcard.detail .dethead h3 { margin: 2px 0 0; font-size: 21px; line-height: 1.15; color: #f0f3f5; }
+.v1 .bigcard.detail .copy { margin: 0; }
+.v1 .bigcard.detail .actions { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.v1 .bigcard.detail .targetlist { padding: 2px 0 0; }
+.v1 .bigcard.detail.scenario { justify-content: center; }
+
+/* --- 4 · big-card reveal & pick overlays (scan, scrap, storm, snag, give) --- */
+.v1 .revealgrid { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 14px 0; }
+.v1 .revealgrid .bigcard { flex: 0 1 290px; flex-direction: column; }
+.v1 .revealgrid .bigcard > .face { width: 100%; }
+.v1 .revealgrid .bigcard .bigcopy small { color: var(--gold); }
+.v1 .bigpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 14px 0; max-height: 56vh; overflow-y: auto; padding: 2px; }
+.v1 .bigpick .bigcard { flex-direction: column; }
+.v1 .bigpick .bigcard > .face { width: 100%; }
+.v1 .bigpick .bigcard .bigcopy small { color: var(--gold); }
+.v1 .bigpick .bigcard.on { outline: 3px solid var(--gold); outline-offset: -3px; }
+
+/* --- 5 · the ending ceremony (approved results presentation) --- */
+.v1 .overlay.ceremony { display: grid; place-items: center; padding: 24px; overflow-y: auto; background: radial-gradient(ellipse at 50% -10%, rgba(233, 193, 125, 0.18), transparent 55%), radial-gradient(ellipse at 80% 110%, rgba(64, 96, 138, 0.2), transparent 60%), rgba(4, 8, 15, 0.88); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.v1 .ceremony-board { width: min(880px, 100%); border: 1px solid rgba(164, 122, 73, 0.5); background: linear-gradient(180deg, rgba(14, 22, 34, 0.97), rgba(8, 13, 22, 0.98)); border-radius: 10px; padding: clamp(24px, 5vw, 48px); text-align: center; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); }
+.v1 .ceremony-board .kicker { font-size: 11px; letter-spacing: 4px; color: #b8c6d4; margin-bottom: 20px; }
+.v1 .ceremony-board .champion { display: grid; justify-items: center; gap: 12px; }
+.v1 .portraitring { position: relative; width: 148px; height: 148px; display: grid; place-items: center; }
+.v1 .portraitring::before { content: ''; position: absolute; inset: -12px; border-radius: 50%; border: 1px solid rgba(164, 122, 73, 0.6); box-shadow: 0 0 44px rgba(233, 193, 125, 0.22), inset 0 0 30px rgba(233, 193, 125, 0.12); }
+.v1 .portraitring .homeworld { position: absolute; width: 130px; height: 130px; object-fit: cover; border-radius: 50%; opacity: 0.45; }
+.v1 .portraitring .winnerface { position: relative; width: 130px; height: 130px; border-radius: 50%; object-fit: cover; object-position: top; border: 2px solid var(--gold); margin: 0; }
+.v1 .ceremony-board h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; font-size: clamp(28px, 4.5vw, 44px); line-height: 1.18; color: var(--gold); margin: 6px 0 0; }
+.v1 .ceremony-board h1.defeatline { color: #aab8cc; }
+.v1 .ceremony-board .realm { color: #b8c6d4; font-size: 14px; margin: 0; }
+.v1 .ceremstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin: 28px 0 22px; }
+.v1 .ceremstat { border: 1px solid rgba(82, 105, 125, 0.4); background: rgba(17, 26, 41, 0.85); border-radius: 6px; padding: 10px 12px; text-align: left; }
+.v1 .ceremstat span { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #9fb2c4; }
+.v1 .ceremstat b { font-size: 17px; color: #eef3f8; }
+.v1 .ceremony-board .rowbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* --- 6 · hero starfield — animated depth over the approved menu background --- */
+.v1.hero .starfield { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.v1 .starfield i { position: absolute; inset: -80px; background-repeat: repeat; animation: lodrift 160s linear infinite, lotwinkle 9s ease-in-out infinite; }
+.v1 .starfield i:nth-child(1) { background-image: radial-gradient(1.7px 1.7px at 16% 21%, #f4eee4 50%, transparent 51%), radial-gradient(1.3px 1.3px at 62% 71%, #ffe9c0 50%, transparent 51%), radial-gradient(1.1px 1.1px at 84% 33%, #dce8f5 50%, transparent 51%); background-size: 410px 410px, 410px 410px, 410px 410px; animation-duration: 150s, 8s; }
+.v1 .starfield i:nth-child(2) { background-image: radial-gradient(1.2px 1.2px at 34% 55%, #f4eee4 50%, transparent 51%), radial-gradient(1px 1px at 76% 13%, #ffe9c0 50%, transparent 51%); background-size: 280px 280px, 280px 280px; animation-duration: 210s, 12s; animation-direction: normal, alternate; }
+.v1 .starfield i:nth-child(3) { background-image: radial-gradient(1px 1px at 9% 83%, #dce8f5 50%, transparent 51%), radial-gradient(1.4px 1.4px at 49% 39%, #f4eee4 50%, transparent 51%); background-size: 190px 190px, 190px 190px; animation-duration: 280s, 15s; }
+@keyframes lodrift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-420px, 180px, 0); } }
+@keyframes lotwinkle { 0%, 100% { opacity: 0.85; } 50% { opacity: 0.4; } }
+.v1 .hero-main, .v1.hero .topbar, .v1.hero .bottomline { position: relative; z-index: 1; }
+
+/* --- 7 · whole civilization portraits, never cropped --- */
+.v1 .portrait > img.full { object-fit: contain; padding: 12px; }
+.v1 .civface { width: 72px; height: 72px; object-fit: contain; padding: 4px; border-radius: 6px; background: radial-gradient(ellipse, #344c61, #101c29); border: 1px solid rgba(101, 126, 147, 0.6); }
+
+@media (max-width: 1100px) {
+  .v1 .bigslots { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .v1 .bigcard > .face { width: 112px; }
+}
+@media (max-width: 850px) {
+  .v1 .bigslots { grid-template-columns: 1fr; padding: 2px 10px 10px; }
+  .v1 .bigcard { flex-direction: column; }
+  .v1 .bigcard > .face { width: 100%; }
+  .v1 .bigcard.detail .actions { grid-template-columns: 1fr; }
+  .v1 .bigpick { grid-template-columns: 1fr; max-height: 62vh; }
+  .v1 .brand > span { font-size: 14px; letter-spacing: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v1 .starfield i { animation: none; opacity: 0.55; }
+}
+
+/* ============ V1 visual-correction wiring — VISUAL packs 11–17 (tasks 03–09) ============
+   Ported 2026-11-29 from the owner-approved review round (tasks 03–09 verified usable
+   for wiring; HUD hand area explicitly a task 10/11 stand-in — excluded from porting):
+   Brand 11 · Menu 12 · Header 13 · Controls 14 · Table 15 · Portrait 16 · HUD 17.
+   Opt-in classes only (.lo-nav-shell / .lo-controls / .lo-portrait-* / .lo-hud);
+   no global overrides, no fixture state or synthetic rules imported. */
+
+/* ---------- Header 13 (task 05): shared navigation, ported verbatim ---------- */
+.lo-nav-shell{--nav-gold:#e9c17d;--nav-ink:#f4eee4;--nav-muted:#b8c5d3;--nav-line:#526779;position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(205px,1fr) minmax(0,auto) minmax(0,1fr);align-items:center;gap:14px 28px;padding:14px clamp(16px,3vw,48px) 15px;background:linear-gradient(112deg,#172434 0%,#101b29 28%,#0a111c 66%,#162231 100%);color:var(--nav-ink);border-bottom:1px solid #8e744c;box-shadow:0 12px 32px #0005,inset 0 1px #b4c9df22;z-index:10;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:84px;box-sizing:border-box}
+.lo-nav-shell:after{content:"";position:absolute;bottom:-3px;left:clamp(16px,3vw,48px);width:116px;height:3px;background:linear-gradient(90deg,#f3d9aa,#9b784b,transparent);pointer-events:none}
+.lo-nav-brand{display:flex;align-items:center;gap:12px;min-width:0;justify-self:start;max-width:100%}.lo-nav-brand .lo-emblem{width:42px;height:42px;object-fit:contain;flex:none}.lo-nav-brand .lo-brand-copy{display:grid;gap:7px;min-width:0}.lo-nav-brand .lo-wordmark{display:block;width:clamp(132px,13.4vw,210px);max-width:100%;height:auto}.lo-brand-copy small{color:#d2af7d;letter-spacing:.16em;font-size:9px;font-weight:650;line-height:1.2;white-space:nowrap}
+.lo-nav-context{display:flex;align-items:center;gap:10px;justify-content:center;min-width:0;justify-self:center;max-width:100%;padding:5px 16px;border-inline:1px solid #71869b30}.lo-context-copy{min-width:0;display:grid;gap:3px}.lo-context-copy small{text-transform:uppercase;letter-spacing:.16em;color:var(--nav-muted);font-size:10px;line-height:1.15;font-weight:650}.lo-context-copy strong{font-size:14px;color:var(--nav-ink);line-height:1.25;font-weight:670;overflow-wrap:anywhere}.lo-phase-dot{flex:none;width:7px;height:7px;border-radius:50%;background:#a2cadf;box-shadow:0 0 10px #a2cadf44}.lo-nav-context[data-tone="action"] .lo-phase-dot{background:#e8c486;box-shadow:0 0 12px #e8c48680}.lo-nav-context[data-tone="urgent"] .lo-phase-dot{background:#efac87;box-shadow:0 0 10px #efac8744}.lo-nav-context[data-tone="urgent"] strong{color:#ffd2af}
+.lo-nav-actions{display:flex;align-items:stretch;justify-content:flex-end;gap:8px;min-width:0;justify-self:end;max-width:100%}.lo-nav-shell button.lo-nav-btn{appearance:none;position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;min-width:48px;box-sizing:border-box;padding:9px 13px;color:var(--nav-ink);font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;border:1px solid #72879a;border-top-color:#a1adba;border-bottom-color:#3e5264;border-radius:5px;background:linear-gradient(152deg,#34475a 0%,#1d2c3b 35%,#111d2b 82%);box-shadow:inset 0 1px #dce5f01b,inset 0 -2px #03070b80,0 3px 7px #0004;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.lo-nav-shell .lo-nav-btn:before{content:"";position:absolute;left:8px;top:-1px;width:23px;height:1px;background:linear-gradient(90deg,#eacb97,#d4b48155);pointer-events:none}.lo-nav-shell .lo-nav-icon{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;color:#efc98b}.lo-nav-icon svg{width:100%;height:100%}.lo-nav-shell .lo-nav-btn:hover:not(:disabled){background:linear-gradient(145deg,#42566a,#1e3040 60%,#152232);border-color:#e0bb83;box-shadow:inset 0 1px #ffffff20,0 0 12px #e9c17d18}.lo-nav-shell .lo-nav-btn:active:not(:disabled){background:#101a25;box-shadow:inset 0 2px 6px #0008}.lo-nav-shell .lo-nav-btn:focus-visible{outline:2px solid #ffe4ab;outline-offset:3px}.lo-nav-shell .lo-nav-btn[aria-pressed="true"]{border-color:#e7c288;background:linear-gradient(145deg,#3b372d,#18252f);color:#ffe7bd}.lo-nav-shell .lo-nav-btn:disabled{opacity:.52;cursor:not-allowed}.lo-nav-shell .lo-nav-btn[data-action="sound"]{padding-inline:10px}.lo-nav-shell .lo-nav-btn[data-action="sound"] .lo-nav-icon{color:#d7e3ed}.lo-nav-shell .lo-nav-btn[data-action="leave"],.lo-nav-shell .lo-nav-btn[data-action="new-game"],.lo-nav-shell .lo-nav-btn[data-action="menu"]{border-color:#7a715e;background:linear-gradient(155deg,#30383e,#161e27)}
+@media(max-width:1180px){.lo-nav-shell{grid-template-columns:minmax(180px,1fr) auto;gap:10px 20px}.lo-nav-context{grid-row:2;grid-column:1/-1;justify-self:start;padding:0;border:0;gap:9px}.lo-context-copy{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}.lo-context-copy small{font-size:10px}.lo-nav-actions{grid-column:2;grid-row:1}.lo-nav-shell[data-locked="true"] .lo-nav-context{grid-row:2}}
+@media(max-width:760px){.lo-nav-shell{grid-template-columns:1fr;gap:10px;padding:12px 16px 13px}.lo-nav-brand{grid-row:1;grid-column:1}.lo-nav-brand .lo-emblem{width:34px;height:34px}.lo-nav-brand .lo-wordmark{width:170px}.lo-brand-copy small{font-size:8px}.lo-nav-context{grid-row:2;grid-column:1}.lo-nav-actions{grid-row:3;grid-column:1;justify-self:stretch;justify-content:stretch;display:grid;grid-template-columns:repeat(var(--nav-count,3),minmax(0,1fr));gap:7px}.lo-nav-shell .lo-nav-btn{min-width:0;white-space:normal;flex-direction:column;gap:5px;font-size:11.5px;line-height:1.15;text-align:center;padding:8px 4px;min-height:57px}.lo-nav-shell .lo-nav-btn .lo-nav-icon{width:20px;height:20px}.lo-nav-shell .lo-nav-btn[data-action="sound"]{padding-inline:4px}.lo-nav-shell[data-locked="true"] .lo-nav-context{grid-row:2}.lo-nav-context[data-empty="true"]{display:none}}
+@media(prefers-reduced-motion:reduce){.lo-nav-shell .lo-nav-btn{transition:none}}
+@media(max-width:370px){.lo-nav-actions:has(>button:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}.lo-nav-actions:has(>button:nth-child(4)) .lo-nav-btn{flex-direction:row;min-height:48px;gap:7px;font-size:12px;padding:8px 7px}}
+/* GAME integration: non-sticky, normal flow; the cornerctl pair stays until the shared
+   authorized reference controls are verified inside real reaction/choice scopes (D-023). */
+
+/* LAST ORBIT V1 / Controls 14. Opt-in only; preserve existing native semantics. */
+.lo-controls{--lo-ink:#e8eef5;--lo-muted:#b2c2d2;--lo-gold:#e5c08b;--lo-edge:#738a9f;--lo-panel:#101c29;--lo-focus:#f7d8a1;--lo-danger:#f1a9a0;color-scheme:dark}
+.lo-controls :is(.lo-btn,.lo-choice,.lo-field,.lo-check,.lo-range){font:inherit;box-sizing:border-box;min-width:0;max-width:100%;margin:0;color:var(--lo-ink)}
+.lo-controls :is(.lo-btn,.lo-choice){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 15px;border:1px solid var(--lo-edge);border-radius:5px;background:linear-gradient(155deg,#26394a,#142331 48%,#101a27);box-shadow:inset 0 1px #ffffff18,inset 0 -2px #0005,0 2px 6px #0004;cursor:pointer;text-align:center;line-height:1.35;overflow-wrap:anywhere;transition:background .15s,border-color .15s,box-shadow .15s}
+.lo-controls .lo-btn[data-tone=primary]{background:linear-gradient(120deg,#c59b63,#edd3a2 60%,#c6a16c);color:#101820;border-color:#f1d7ac;font-weight:750}
+.lo-controls .lo-btn[data-tone=quiet]{background:#152331;box-shadow:none}
+.lo-controls .lo-btn[data-tone=danger]{background:linear-gradient(145deg,#462b31,#281d27);color:var(--lo-danger);border-color:#b87574}
+.lo-controls :is(.lo-btn,.lo-choice):hover:not(:disabled){border-color:var(--lo-gold);box-shadow:inset 0 0 0 1px #e5c08b66,0 2px 8px #0005}
+.lo-controls :is(.lo-btn,.lo-choice):active:not(:disabled){box-shadow:inset 0 2px 5px #0009;border-color:var(--lo-gold)}
+.lo-controls .lo-choice[aria-pressed=true]{border-color:var(--lo-gold);background:linear-gradient(135deg,#394449,#24313b);box-shadow:inset 3px 0 var(--lo-gold);font-weight:700}
+.lo-controls .lo-choice[aria-pressed=true]::after{content:'✓';color:var(--lo-gold);margin-inline-start:auto}
+.lo-controls :is(.lo-btn,.lo-choice,.lo-field,.lo-range):disabled,.lo-controls .lo-check:has(input:disabled){opacity:.55;cursor:not-allowed}
+.lo-controls :is(.lo-btn,.lo-choice,.lo-field,.lo-range,input[type=checkbox]):focus-visible{outline:3px solid var(--lo-focus);outline-offset:3px}
+.lo-controls .lo-field{display:block;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--lo-edge);border-radius:5px;background:#0b1520;line-height:1.4}
+.lo-controls .lo-field[aria-invalid=true]{border:2px solid #e29a91}
+.lo-controls .lo-field[readonly]{background:#182431;color:var(--lo-muted)}
+.lo-controls .lo-label{display:grid;gap:6px;min-width:0;font-weight:600;line-height:1.35}
+.lo-controls .lo-hint{color:var(--lo-muted);font-size:.875em;font-weight:400;overflow-wrap:anywhere}
+.lo-controls .lo-error{color:var(--lo-danger);font-size:.875em;font-weight:600}
+.lo-controls .lo-check{display:flex;align-items:center;gap:12px;min-height:44px;padding:7px 0;cursor:pointer;line-height:1.35}
+.lo-controls .lo-check input{width:22px;height:22px;flex:none;accent-color:var(--lo-gold);margin:0}
+.lo-controls .lo-range{width:100%;min-height:44px;accent-color:var(--lo-gold)}
+.lo-controls .lo-group{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-width:0}
+.lo-controls .lo-choice{justify-content:flex-start;flex:1 1 124px;text-align:left}
+.lo-controls .lo-btn .icon,.lo-controls .lo-choice .icon{flex:none;width:22px;height:22px}
+@media(prefers-reduced-motion:reduce){.lo-controls :is(.lo-btn,.lo-choice){transition:none}}
+@media(forced-colors:active){.lo-controls :is(.lo-btn,.lo-choice,.lo-field){border:1px solid ButtonText;box-shadow:none}.lo-controls .lo-choice[aria-pressed=true]{outline:2px solid Highlight}.lo-controls :is(.lo-btn,.lo-choice,.lo-field,.lo-range,input[type=checkbox]):focus-visible{outline-color:Highlight}}
+
+/* Task 08 / Portrait 16. Opt-in framing only, loaded after legacy portrait rules.
+   No image processing, clipping, cover crops, masks, rounded image corners or transform. */
+.lo-portrait-frame{--lo-portrait-width:280px;box-sizing:border-box;display:block;position:relative;width:min(100%,var(--lo-portrait-width));min-width:0;margin:0 auto;padding:5px;border:1px solid var(--lo-portrait-edge,#64798b);border-radius:5px;background:linear-gradient(145deg,#28394a,#0d1824 55%,#233341);box-shadow:0 6px 16px #0004;flex:none;overflow:visible}
+.lo-portrait-frame > img.lo-portrait-image{box-sizing:border-box;display:block;position:static;inset:auto;width:100%;height:auto;min-width:0;min-height:0;max-width:100%;max-height:none;aspect-ratio:3/4;object-fit:contain;object-position:center;margin:0;padding:0;border:0;border-radius:0;float:none;transform:none;clip-path:none;mask:none;filter:none;opacity:1;background:#0b1521}
+.lo-portrait-frame[data-portrait-size=setup]{--lo-portrait-width:280px}
+.lo-portrait-frame[data-portrait-size=codex]{--lo-portrait-width:192px}
+.lo-portrait-frame[data-portrait-size=handoff]{--lo-portrait-width:216px}
+.lo-portrait-frame[data-portrait-size=result]{--lo-portrait-width:260px}
+.lo-portrait-frame[data-portrait-size=sheet]{--lo-portrait-width:160px}
+.lo-portrait-frame[data-portrait-size=avatar]{--lo-portrait-width:48px;padding:2px;border-radius:4px;margin:0;box-shadow:none}
+.lo-portrait-frame[data-portrait-size=avatar] > img.lo-portrait-image{aspect-ratio:1/1}
+.lo-portrait-frame[data-portrait-size=avatar-compact]{--lo-portrait-width:36px;padding:1px;border-radius:4px;margin:0;box-shadow:none}
+.lo-portrait-frame[data-portrait-size=avatar-compact] > img.lo-portrait-image{aspect-ratio:1/1}
+/* Narrow screens: stack artwork and copy; no fixed height crop. Scrolling belongs to the existing dialog. */
+.lo-portrait-pair{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:clamp(12px,2.4vw,24px);min-width:0}
+.lo-portrait-pair > *{min-width:0}.lo-portrait-pair-copy{overflow-wrap:anywhere}
+@media(max-width:600px){.lo-portrait-pair{grid-template-columns:minmax(0,1fr)}.lo-portrait-frame[data-portrait-size=setup]{--lo-portrait-width:256px}.lo-portrait-frame[data-portrait-size=result]{--lo-portrait-width:224px}}
+@media(forced-colors:active){.lo-portrait-frame{border-color:CanvasText;box-shadow:none}}
+
+/* ---------- HUD 17 (task 09): .lo-hud-scoped rules ported verbatim; the fixture page globals (*, html, body, .scene) and the non-scoped .review tail are excluded — documented in import-log #5 ---------- */
+/* Task 09 HUD 17: scoped presentation; no global game overrides. */
+.lo-hud{--gold:#e5c08b;--muted:#b7c8d8;--edge:#657e93;max-width:1800px;margin:auto;padding:16px clamp(12px,2.4vw,36px) 28px;display:grid;gap:16px;min-width:0}.lo-hud *{min-width:0}.lo-hud h1,.lo-hud h2,.lo-hud h3,.lo-hud p{margin:0}.lo-hud .glyph{width:24px;height:24px;display:inline-flex;flex:none;color:var(--gold)}.lo-hud .glyph svg{width:100%;height:100%}.lo-hud .eyebrow{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}.lo-hud .muted{color:var(--muted);font-size:13px}.lo-hud .panel{border:1px solid #6c849b;background:linear-gradient(145deg,#182a3bf5,#101c29f5 65%,#142435f5);border-radius:7px;box-shadow:inset 0 1px #ffffff18,0 8px 26px #0005;min-width:0}.lo-hud .panelhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid #657e9355;padding:12px 14px}.lo-hud .panelhead h2{font-size:13px;letter-spacing:.11em;text-transform:uppercase;color:#f1d4a7}.lo-hud .panelhead small{font-size:11px;color:var(--muted)}
+.lo-hud .systems{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:#627b8c88;border:1px solid #657e93;border-radius:6px;overflow:hidden}.lo-hud .metric{padding:10px 12px;display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,#203345,#111d2a);min-height:72px}.lo-hud .metric .value{font-size:23px;font-weight:750;line-height:1.16;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.lo-hud .metric .long{font-size:14px;line-height:1.3}.lo-hud .metric .label{display:block;color:var(--muted);font-size:11px;letter-spacing:.05em}.lo-hud .metric img{width:25px;height:35px;object-fit:contain;flex:none;margin-left:auto}.lo-hud .pips{display:flex;gap:3px;margin-top:5px}.lo-hud .pips i{width:12px;height:5px;border:1px solid #9a7c58;background:#26313c}.lo-hud .pips i.on{background:#e5a056}.lo-hud .command-grid{display:grid;grid-template-columns:minmax(218px,250px) minmax(0,1fr) minmax(245px,306px);gap:16px;align-items:start}.lo-hud .roster{display:grid;gap:8px;padding:10px}.lo-hud .captain{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:start;padding:10px;border:1px solid #506679;border-radius:5px;background:#101b28}.lo-hud .captain.active{border-color:#e5c08b;box-shadow:inset 3px 0 #e5c08b;background:linear-gradient(120deg,#453a2c,#1c2b36 70%)}.lo-hud .captain.dead{background:#19212b;border-style:dashed}.lo-hud .avatar{width:52px;height:52px;display:grid;place-items:center;background:#0b1521;border:1px solid #70869a;border-radius:4px}.lo-hud .avatar img{display:block;width:100%;height:100%;object-fit:contain}.lo-hud .captain h3{font-size:14px;line-height:1.3;overflow-wrap:anywhere}.lo-hud .captain .meta{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.lo-hud .status{font-size:11px;font-weight:700;color:#f2d3a2;display:block;margin:4px 0}.lo-hud .facts{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.lo-hud .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 6px;border:1px solid #617588;background:#0d1924;color:#dbe5ed;border-radius:3px;font-size:11px;overflow-wrap:anywhere}.lo-hud .power{margin-top:6px;font-size:11px;overflow-wrap:anywhere;color:#a8e1d6}.lo-hud .power.spent{color:#c4b8b2}.lo-hud .center{display:grid;gap:12px}.lo-hud .phasecard{padding:17px 18px;background:linear-gradient(125deg,#243648f2,#111d2ce8);border:1px solid #a68b62;border-radius:6px;display:grid;gap:7px}.lo-hud .phasecard h1{font-size:clamp(23px,2.5vw,36px);line-height:1.12;overflow-wrap:anywhere}.lo-hud .phasecard[data-urgent=true]{border-color:#d6a177}.lo-hud .timer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:7px;border-top:1px solid #71869b55;padding-top:10px}.lo-hud .timer strong{font-variant-numeric:tabular-nums;font-size:21px;color:#ffdcac}.lo-hud .scene-space{min-height:clamp(108px,17vh,180px);display:flex;align-items:end;justify-content:flex-end;pointer-events:none}.lo-hud .scene-space span{background:#0b1520bb;padding:5px 9px;border-radius:3px;font-size:11px;color:#d0dbe5}.lo-hud .handref{padding:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lo-hud .handref img{width:74px;aspect-ratio:5/7;object-fit:contain}.lo-hud .handref .muted{flex:1 1 125px}.lo-hud .dock{padding:12px 14px;border-top:1px solid #657e9355;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}.lo-hud .dock .lo-btn{flex:none}.lo-hud .logbody{max-height:clamp(210px,48vh,530px);overflow:auto;padding:4px 14px 10px;overscroll-behavior:contain}.lo-hud .logbody:focus-visible{outline:2px solid #f6d8a1;outline-offset:2px}.lo-hud .logline{display:grid;grid-template-columns:25px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid #61758855;font-size:13px;overflow-wrap:anywhere}.lo-hud .logline .glyph{width:21px;height:21px}.lo-hud .logline strong{display:block;font-size:11px;color:#d6b68b;letter-spacing:.04em}.lo-hud .logline.private strong{color:#a8e1d6}.lo-hud .logline.important{color:#ffe0b6}.lo-hud .logline:last-child{border:0}.lo-hud .handoff{min-height:65vh;display:grid;place-content:center;text-align:center;padding:24px;background:#080e18;border:1px solid #a68b62;gap:14px}.lo-hud[data-view=handoff]{background:#080e18;min-height:75vh}.review{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px clamp(12px,2.4vw,36px);border-top:1px solid #526779;background:#0d1723;color:#b9c9d7;font-size:11px}.review label{display:flex;align-items:center;gap:8px}.review select{width:auto}.review span:first-child{color:#e5c08b}dialog{background:#132231;color:#e8eef5;border:1px solid #e5c08b;border-radius:8px;max-width:min(520px,calc(100vw - 32px));padding:24px}dialog::backdrop{background:#050a12b8}dialog h2{margin-top:0}dialog p{line-height:1.5}
+@media(max-width:1180px){.lo-hud .systems{grid-template-columns:repeat(3,minmax(0,1fr))}.lo-hud .command-grid{grid-template-columns:minmax(210px,250px) minmax(0,1fr)}.lo-hud .logpanel{grid-column:1/-1}.lo-hud .logbody{max-height:340px}}
+@media(max-width:760px){.lo-hud .command-grid{display:flex;flex-direction:column}.lo-hud .command-grid>*{width:100%}.lo-hud .center{order:0}.lo-hud .captains{order:1}.lo-hud .logpanel{order:2}.lo-hud .roster{grid-template-columns:repeat(2,minmax(0,1fr))}.lo-hud .scene-space{min-height:60px}.lo-hud .metric{padding:9px;min-height:64px;gap:6px}.lo-hud .metric .value{font-size:20px}.lo-hud .metric .long{font-size:12px}.lo-hud .metric .glyph{width:19px;height:19px}.lo-hud .metric img{display:none}.lo-hud .captain{grid-template-columns:40px minmax(0,1fr);gap:7px;padding:8px}.lo-hud .avatar{width:40px;height:40px}}
+@media(max-width:470px){.lo-hud .systems{grid-template-columns:repeat(2,minmax(0,1fr))}.lo-hud .roster{grid-template-columns:1fr}.lo-hud .metric .label{font-size:11px}.lo-hud .dock .lo-btn{width:100%}.lo-hud .handref img{width:65px}}
+@media(prefers-reduced-motion:reduce){.lo-hud *{scroll-behavior:auto!important}}@media(forced-colors:active){.lo-hud .captain.active{outline:2px solid Highlight}.lo-hud .pips i.on{background:Highlight;forced-color-adjust:none}}
+@media(min-width:1181px){.lo-hud .systems{grid-template-columns:repeat(var(--metric-count,6),minmax(0,1fr))}}
+
+.lo-hud .panelhead small,.lo-hud .timer .muted,.lo-hud .handoff h1,.lo-hud .phasecard p,.lo-hud .top-discard{overflow-wrap:anywhere;min-width:0}.lo-hud .top-discard{display:block;color:#cbd9e4;font-size:10px;line-height:1.25;margin-top:3px}.lo-hud .panelhead small{max-width:100%}.lo-hud .dock p{min-width:0;overflow-wrap:anywhere}
+/* Stress-tested long names: allow wrapping even inside a flex item. */
+.lo-hud :is(p,small,strong){overflow-wrap:anywhere}.lo-hud .handref .muted{min-width:0;max-width:100%}.lo-nav-shell .lo-context-copy strong{min-width:0;max-width:100%;overflow-wrap:anywhere}.lo-nav-shell .lo-context-copy{max-width:100%}
+
+/* ---------- GAME placements: Menu 12 hero + Portrait frames in v1 grids + HUD strip ---------- */
+/* Menu 12: the 520px title-width contract and the wordmark-as-image rules (task 04). */
+.v1 .hero .hero-copy { width: min(520px, 100%); }
+.v1 .hero h1.hero-title { width: 100%; margin: 0 0 15px; line-height: 1; }
+.v1 .hero h1.hero-title img { width: 100%; height: auto; object-fit: contain; object-position: left center; max-height: 200px; }
+@media (max-height: 700px) and (min-width: 601px) {
+  .v1 .hero h1.hero-title img { max-height: 135px; }
+}
+/* Portrait 16 frames inside the legacy v1 grids (task 08 contract: contain, never cropped). */
+.v1 .detail .lo-portrait-frame { margin: 14px auto; align-self: center; }
+.v1 .civcard .lo-portrait-frame { margin: 6px auto 10px; }
+.v1 .brief h3 .lo-portrait-frame { display: inline-block; vertical-align: middle; margin: 0 10px 0 0; }
+.v1 .pname .lo-portrait-frame[data-portrait-size="avatar"] { display: inline-block; vertical-align: middle; margin: 0 6px 0 0; }
+.v1 .homeworldtag { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; background: rgba(11, 20, 32, 0.88); border: 1px solid #a68a62; border-radius: 4px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #ead6b2; white-space: nowrap; }
+.v1 .homeworldtag img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+/* Header 13 sits in normal flow (non-sticky): float the D-023 corner pair below it. */
+.v1 .cornerctl { top: 96px; }

@@ -6,7 +6,8 @@ import type { ClientGame, PendingTimer } from '../online/types';
 import { isMuted, startAudio, toggleMuted } from '../audio';
 import CardFace from './CardFace';
 import Glyph from './Glyph';
-import { CAPTAIN_PORTRAIT, ENV_BACKGROUND } from './visualAssets';
+import { CAPTAIN_PORTRAIT, CAPTAIN_AVATAR, CARD_FACE, ENV_THUMB } from './visualAssets';
+import { FACTION_POWER } from './factions';
 
 /**
  * M3 online hardening — live countdown for the server-armed deadline on the
@@ -92,7 +93,112 @@ export function SoundButton({ className = 'ghost' }: { className?: string }) {
   );
 }
 
-/** Shows the drawer what they drew, before the device passes on. */
+/**
+ * The big readable card (QA-G-013): full V6 face + its name, timing and rules copy on the
+ * card itself. One surface for every "read a card" moment — hand viewer, scan reveals and
+ * choice overlays — so nothing ever relies on tiny art or cropped text again.
+ */
+export function BigCard({ kind, footer, on, onClick, disabled, title }: {
+  kind: CardKind;
+  footer?: string;
+  on?: boolean; // highlighted (picked / selected)
+  onClick?: () => void;
+  disabled?: boolean;
+  title?: string;
+}) {
+  const info = CARD_INFO[kind];
+  const body = (
+    <>
+      <img className="face" src={CARD_FACE[kind]} alt={info.name} loading="lazy" draggable={false} />
+      <div className="bigcopy">
+        <strong>{info.name}</strong>
+        <p>{info.blurb}</p>
+        {footer && <small>{footer}</small>}
+      </div>
+    </>
+  );
+  if (!onClick) {
+    return (
+      <article className={`bigcard ${on ? 'on' : ''}`} title={title}>
+        {body}
+      </article>
+    );
+  }
+  return (
+    <button className={`bigcard ${on ? 'on' : ''}`} title={title} disabled={disabled} onClick={onClick}>
+      {body}
+    </button>
+  );
+}
+
+/** The Grand Solar Rally ending ceremony — the approved results presentation
+ *  (prototypes/results-v1), full screen: winner portrait on their homeworld,
+ *  serif headline, race stats as tiles, the final table, then the actions.
+ *  A defeat (everyone burned) gets the muted, non-gold variant. */
+export function Ceremony({ game, report, onNewGame }: { game: ClientGame; report: MatchReport; onNewGame: () => void }) {
+  const winner = game.winner !== null ? game.players[game.winner] : null;
+  const download = () => {
+    const blob = new Blob([JSON.stringify({
+      config: game.config,
+      report,
+      finalHands: game.players.map((p) => ({ name: p.name, cards: [...p.hand] })),
+      deckRemaining: game.deck.length,
+      discard: [...game.discard],
+      log: game.log,
+      exportedAt: new Date().toISOString(),
+    }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `last-orbit-match-${game.config.seed}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const stats: [string, string][] = [
+    ['Turns flown', String(report.turns)],
+    ['Ruptures contained / fatal', `${report.rupturesContained} / ${report.rupturesFatal}`],
+    ['First elimination', report.firstElimTurn !== null ? `turn ${report.firstElimTurn}` : '—'],
+    ['Final Sun Fury', `${report.finalFury} / 5`],
+    ['Overrides played (cancelled)', `${report.overridesPlayed} (${report.cancelledActions})`],
+    ['Tallest override stack', String(report.maxOverrideStack)],
+    ['Flybys (max debt)', `${report.flybysPlayed} (${report.maxDebt})`],
+    ['Comeback win', report.comeback ? 'yes' : 'no'],
+    ['Turns per captain', report.turnsPerPlayer.join(' / ')],
+    ['Winner’s final hand', `${report.winnerHandSize} cards`],
+  ];
+  return (
+    <div className="overlay ceremony">
+      <div className={`ceremony-board ${winner ? '' : 'defeat'}`}>
+        <div className="kicker">THE GRAND SOLAR RALLY · FINAL RECKONING</div>
+        {winner && (
+          <div className="champion">
+            {/* Portrait 16 (task 08): the authorized winner in the full `result` frame —
+                the real 600×800 art, contain, no circle crop. Tasks 21/22 own the final
+                outcome composition; this satisfies the portrait contract meanwhile. */}
+            {winner.faction && (
+              <span className="lo-portrait-frame" data-portrait-size="result">
+                <img className="lo-portrait-image" width={600} height={800} src={CAPTAIN_PORTRAIT[winner.faction]} alt="" />
+                <span className="homeworldtag"><img src={ENV_THUMB[winner.faction]} alt="" />{FACTION_POWER[winner.faction].planet}</span>
+              </span>
+            )}
+            <h1>🏆 {winner.name} wins<br />the Grand Solar Rally!</h1>
+            {winner.faction && <p className="realm">{winner.name} · {winner.faction && FACTION_POWER[winner.faction].planet} — the last flagship still flying.</p>}
+          </div>
+        )}
+        {!winner && <h1 className="defeatline">The Sun claimed the Rally.<br />No flagship came home.</h1>}
+        <div className="ceremstats">
+          {stats.map(([label, value]) => (
+            <div key={label} className="ceremstat"><span>{label}</span><b>{value}</b></div>
+          ))}
+        </div>
+        <div className="rowbtns">
+          <button className="primary lo-btn" data-tone="primary" onClick={onNewGame}>New game</button>
+          <button className="ghost" onClick={download}>⬇︎ Export metrics JSON</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DrawReveal({ game, reveal, solo, onDone, nextNote }: {
   game: ClientGame;
   reveal: { player: number; card: CardKind };
@@ -110,7 +216,7 @@ export function DrawReveal({ game, reveal, solo, onDone, nextNote }: {
         <div className="drawcard"><CardFace kind={reveal.card} size="lg" /> <b>{info.name}</b></div>
         <p className="hint">{info.blurb}</p>
         <p className="hint dim">{nextNote ?? (stillMe ? 'You owe another turn — stay at the controls.' : solo ? `Next up: ${game.players[game.activePlayer]?.name ?? '—'} 🤖 — watch their move in the log.` : `Next up: ${game.players[game.activePlayer]?.name ?? '—'} — then pass the device.`)}</p>
-        <button className="primary" onClick={onDone}>Got it</button>
+        <button className="primary lo-btn" data-tone="primary" onClick={onDone}>Got it</button>
       </div>
     </div>
   );
@@ -123,7 +229,12 @@ export function HandoffGate({ game, player, onDone }: { game: ClientGame; player
     <div className="overlay gate" onClick={onDone}>
       <div className="modal privacy">
         <h2>Pass the device to</h2>
-        {p.faction && <img className="winnerface" src={CAPTAIN_PORTRAIT[p.faction]} alt="" />}
+        {/* Portrait 16 (task 08): full handoff frame — the real 600×800 art, contain. */}
+        {p.faction && (
+          <span className="lo-portrait-frame" data-portrait-size="handoff">
+            <img className="lo-portrait-image" width={600} height={800} src={CAPTAIN_PORTRAIT[p.faction]} alt="" />
+          </span>
+        )}
         <div className="bigname">🛰️ {p.name}</div>
         <p className="hint">Your turn: play any cards you like, then <b>draw to end the turn</b>.</p>
         <p className="hint">Goal: be the last flagship flying. Everyone else — eyes off the screen.</p>
@@ -296,7 +407,12 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
           if (solo && !humans.includes(id)) {
             return (
               <div key={id} className="reactrow">
-                <span className="pname">{p.faction && <img className="avatar" src={CAPTAIN_PORTRAIT[p.faction]} alt="" />}{p.name} {remote ? '🌐' : '🤖'}{isTarget ? ' 🎯' : ''}</span>
+                <span className="pname">
+                  {p.faction && (
+                    <span className="lo-portrait-frame" data-portrait-size="avatar"><img className="lo-portrait-image" width={512} height={512} src={CAPTAIN_AVATAR[p.faction]} alt="" /></span>
+                  )}
+                  {p.name} {remote ? '🌐' : '🤖'}{isTarget ? ' 🎯' : ''}
+                </span>
                 <span className="botchip">{remote ? 'answering on their screen…' : 'deciding…'}</span>
               </div>
             );
@@ -338,7 +454,12 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
           const isInitiator = id === pending.initiator; // deflect-only when the attack bounces back at them (D-022)
           return (
             <div key={id} className="reactrow">
-              <span className="pname">{p.faction && <img className="avatar" src={CAPTAIN_PORTRAIT[p.faction]} alt="" />}{p.name}{p.alive ? '' : ' (derelict)'}{isTarget ? ' 🎯' : ''}{isInitiator ? ' ⚔️' : ''}</span>
+              <span className="pname">
+                {p.faction && (
+                  <span className="lo-portrait-frame" data-portrait-size="avatar"><img className="lo-portrait-image" width={512} height={512} src={CAPTAIN_AVATAR[p.faction]} alt="" /></span>
+                )}
+                {p.name}{p.alive ? '' : ' (derelict)'}{isTarget ? ' 🎯' : ''}{isInitiator ? ' ⚔️' : ''}
+              </span>
               {canDeflectCard && (
                 <button
                   className="mini"
@@ -350,7 +471,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canFlare && (
                 <button
-                  className="mini flarebtn"
+                  className="mini lo-btn flarebtn"
                   title="☿ Mercury faction power (once per match): redirect this attack as if playing ↪️ — paying no card (the payload still grows; chain and 📡 rules apply). After this, you are visibly just fast."
                   onClick={() => setRedirect('flare')}
                 >
@@ -359,7 +480,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canFavor && (
                 <button
-                  className="mini flarebtn"
+                  className="mini lo-btn flarebtn"
                   title="♀ Venus faction power (once per match): reverse this Requisition — the initiator gifts YOU 1 card instead (no card paid). One 📡 still cancels the whole exchange, and the Favor is spent either way; the initiator may ↪️ the tribute onward."
                   onClick={() => dispatch({ type: 'COURT_FAVOR', player: id })}
                 >
@@ -368,7 +489,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canWall && (
                 <button
-                  className="mini flarebtn"
+                  className="mini lo-btn flarebtn"
                   title="♄ Saturn faction power (once per match): this theft fizzles — the attacker's card is already spent, yours stays. Destruction (⚡/🧲) is not theft: it passes the rings, and that is the counterplay."
                   onClick={() => dispatch({ type: 'RING_WALL', player: id })}
                 >
@@ -377,7 +498,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               )}
               {canTilt && (
                 <button
-                  className="mini flarebtn"
+                  className="mini lo-btn flarebtn"
                   title="♅ Uranus faction power (once per match): the attack slides off — re-aimed at another captain with NO payload growth. Not ☿'s aggressive redirect: a flat refusal. (Two captains: it slides straight back at the attacker.)"
                   onClick={() => setRedirect('tilt')}
                 >
@@ -422,14 +543,13 @@ function ScanModal({ game, dispatch, viewer }: { game: ClientGame; dispatch: (c:
     <div className="overlay">
       <div className="modal">
         <h3>{entry.type === 'deep_sight' ? '♆ Deep Sight' : '🔭 Deep-Space Scan'}</h3>
-        <p className="hint">Only {game.players[me].name} should look.</p>
-        <div className="scanrow">
+        <p className="hint">Only {game.players[me].name} should look — the top card first, deck order unchanged.</p>
+        <div className="revealgrid">
           {cards.map((c, i) => (
-            <span key={i} className="scancard" title={CARD_INFO[c].blurb}><CardFace kind={c} size="sm" /> {CARD_INFO[c].name}</span>
+            <BigCard key={i} kind={c} footer={i === 0 ? 'TOP OF THE DECK' : `POSITION ${i + 1}`} />
           ))}
         </div>
-        <p className="hint">Top card first. The deck order does not change.</p>
-        <button className="primary" onClick={() => setRevealed(true)}>Got it — hide</button>
+        <button className="primary lo-btn" data-tone="primary" onClick={() => setRevealed(true)}>Got it — hide</button>
       </div>
     </div>
   );
@@ -458,7 +578,7 @@ function ReinsertModal({ game, dispatch, viewer }: { game: ClientGame; dispatch:
           />
           <b>Position {Math.min(pos, maxPos)}</b>
         </div>
-        <button className="primary" onClick={() => dispatch({ type: 'REINSERT', player: me, positionFromTop: Math.min(pos, maxPos) })}>
+        <button className="primary lo-btn" data-tone="primary" onClick={() => dispatch({ type: 'REINSERT', player: me, positionFromTop: Math.min(pos, maxPos) })}>
           Reinsert &amp; end turn
         </button>
       </div>
@@ -487,12 +607,15 @@ function GiveModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c:
             <p className="hint">Pass the device to <b>{giver.name}</b> — they choose 1 card to give to {taker.name}.</p>
           </>
         )}
-        <div className="hand">
+        <div className="bigpick">
           {[...new Set(giver.hand)].map((k) => (
-            <button key={k} className="card" title={CARD_INFO[k].blurb} onClick={() => dispatch({ type: 'GIVE', player: giver.id, card: k })}>
-              <CardFace kind={k} />
-              <span>{CARD_INFO[k].name}{giver.hand.filter((c) => c === k).length > 1 ? ` ×${giver.hand.filter((c) => c === k).length}` : ''}</span>
-            </button>
+            <BigCard
+              key={k}
+              kind={k}
+              onClick={() => dispatch({ type: 'GIVE', player: giver.id, card: k })}
+              title={`${CARD_INFO[k].blurb} (click to hand it over)`}
+              footer={giver.hand.filter((c) => c === k).length > 1 ? `×${giver.hand.filter((c) => c === k).length} · CLICK TO HAND OVER` : 'CLICK TO HAND OVER'}
+            />
           ))}
         </div>
       </div>
@@ -535,7 +658,7 @@ function StormModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c
             {shoutTargets.map((q) => (
               <button
                 key={q.id}
-                className="mini flarebtn"
+                className="mini lo-btn flarebtn"
                 title={`They jettison 1 card of their choice instead of you. Cannot be deflected; the shout is public once spent.`}
                 onClick={() => dispatch({ type: 'STORM_SHOUT', player: victim.id, target: q.id })}
               >
@@ -544,17 +667,15 @@ function StormModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c
             ))}
           </div>
         )}
-        <div className="hand">
+        <div className="bigpick">
           {[...new Set(victim.hand)].map((k) => (
-            <button
+            <BigCard
               key={k}
-              className="card"
-              title={`${CARD_INFO[k].blurb}\n(Click to jettison this card.)`}
+              kind={k}
               onClick={() => dispatch({ type: 'STORM_DISCARD', player: victim.id, card: k })}
-            >
-              <CardFace kind={k} />
-              <span>{CARD_INFO[k].name}{victim.hand.filter((c) => c === k).length > 1 ? ` ×${victim.hand.filter((c) => c === k).length}` : ''}</span>
-            </button>
+              title={`${CARD_INFO[k].blurb} (click to jettison)`}
+              footer={victim.hand.filter((c) => c === k).length > 1 ? `×${victim.hand.filter((c) => c === k).length} · CLICK TO JETTISON` : 'CLICK TO JETTISON'}
+            />
           ))}
         </div>
       </div>
@@ -594,22 +715,22 @@ function SnagModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c:
             <p className="hint">Pass the device to <b>{victim.name}</b> — they discard {count} card{count > 1 ? 's' : ''} of their choice.</p>
           </>
         )}
-        <div className="hand">
+        <div className="bigpick">
           {[...new Set(victim.hand)].map((k) => (
-            <button
+            <BigCard
               key={k}
-              className={`card ${chosen(k) > 0 ? 'pair' : ''}`}
-              title={`${CARD_INFO[k].blurb}\n(Click to select/deselect.)`}
+              kind={k}
+              on={chosen(k) > 0}
               onClick={() => toggle(k)}
-            >
-              <CardFace kind={k} className={chosen(k) > 0 ? 'picked' : ''} />
-              <span>{CARD_INFO[k].name}{chosen(k) > 0 ? ` · picked ${chosen(k)}/${available(k)}` : (available(k) > 1 ? ` ×${available(k)}` : '')}</span>
-            </button>
+              title={`${CARD_INFO[k].blurb} (click to select/deselect)`}
+              footer={chosen(k) > 0
+                ? `PICKED ${chosen(k)}/${available(k)} — CLICK TO RELEASE`
+                : available(k) > 1 ? `×${available(k)} · CLICK TO PICK` : 'CLICK TO PICK'}
+            />
           ))}
         </div>
-        <p className="hint dim">Picked {picked.length} of {count}.</p>
-        <button className="primary" disabled={picked.length !== count} onClick={() => dispatch({ type: 'SNAG_DISCARD', player: victim.id, cards: picked })}>
-          Jettison {count} card{count > 1 ? 's' : ''}
+        <button className="primary lo-btn" data-tone="primary" disabled={picked.length !== count} onClick={() => dispatch({ type: 'SNAG_DISCARD', player: victim.id, cards: picked })}>
+          Jettison {count} card{count > 1 ? 's' : ''} · picked {picked.length}/{count}
         </button>
       </div>
     </div>
@@ -630,61 +751,23 @@ function ScrapModal({ game, viewer }: { game: ClientGame; viewer?: number }) {
       <div className="modal">
         <h3>🔧 Scrap peek</h3>
         <p className="hint">Only {game.players[me].name} should look. The Component is spent; the top card stays in the deck.</p>
-        <div className="scanrow">
-          {cards.length === 0 && <span className="scancard">(the deck is empty — tough scrap)</span>}
+        <div className="revealgrid">
+          {cards.length === 0 && <div className="bigcard ghosted"><div className="bigcopy"><strong>Nothing to see</strong><p>The deck is empty — tough scrap. The peek is spent.</p></div></div>}
           {cards.map((c, i) => (
-            <span key={i} className="scancard" title={CARD_INFO[c].blurb}><CardFace kind={c} size="sm" /> {CARD_INFO[c].name}</span>
+            <BigCard key={i} kind={c} footer="TOP OF THE DECK" />
           ))}
         </div>
-        <button className="primary" onClick={() => setRevealed(true)}>Got it — hide</button>
+        <button className="primary lo-btn" data-tone="primary" onClick={() => setRevealed(true)}>Got it — hide</button>
       </div>
     </div>
   );
 }
 
 function GameOverModal({ game, report, onNewGame }: { game: ClientGame; report: MatchReport | null; onNewGame: () => void }) {
-  if (game.phase !== 'game_over' || game.winner === null || !report) return null;
-  const winner = game.players[game.winner];
-  const download = () => {
-    const blob = new Blob([JSON.stringify({
-      config: game.config,
-      report,
-      finalHands: game.players.map((p) => ({ name: p.name, cards: [...p.hand] })),
-      deckRemaining: game.deck.length,
-      discard: [...game.discard],
-      log: game.log,
-      exportedAt: new Date().toISOString(),
-    }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `last-orbit-match-${game.config.seed}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-  return (
-    <div className="overlay">
-      <div
-        className="modal wide winner"
-        style={winner.faction ? { backgroundImage: `linear-gradient(180deg, rgba(13,17,31,0.80), rgba(13,17,31,0.94)), url(${ENV_BACKGROUND[winner.faction]})` } : undefined}
-      >
-        {winner.faction && <img className="winnerface" src={CAPTAIN_PORTRAIT[winner.faction]} alt="" />}
-        <h2>🏆 {winner.name} wins the Grand Solar Rally!</h2>
-        <table className="stats">
-          <tbody>
-            <tr><td>Turns</td><td>{report.turns}</td><td>First elimination</td><td>turn {report.firstElimTurn ?? '—'}</td></tr>
-            <tr><td>Ruptures contained / fatal</td><td>{report.rupturesContained} / {report.rupturesFatal}</td><td>Final Sun Fury</td><td>{report.finalFury}</td></tr>
-            <tr><td>Overrides played (cancelled)</td><td>{report.overridesPlayed} ({report.cancelledActions})</td><td>Tallest stack</td><td>{report.maxOverrideStack}</td></tr>
-            <tr><td>Flybys (max debt)</td><td>{report.flybysPlayed} ({report.maxDebt})</td><td>Comeback win</td><td>{report.comeback ? 'yes' : 'no'}</td></tr>
-            <tr><td>Turns per captain</td><td>{report.turnsPerPlayer.join(' / ')}</td><td>Winner&apos;s final hand</td><td>{report.winnerHandSize} cards</td></tr>
-          </tbody>
-        </table>
-        <div className="rowbtns">
-          <button className="primary" onClick={onNewGame}>New game</button>
-          <button className="ghost" onClick={download}>⬇︎ Export metrics JSON</button>
-        </div>
-      </div>
-    </div>
-  );
+  if (game.phase !== 'game_over' || !report) return null;
+  // QA-G-013: the approved ending ceremony (visual repo prototypes/results-v1) —
+  // full-screen winner presentation instead of the cramped modal.
+  return <Ceremony game={game} report={report} onNewGame={onNewGame} />;
 }
 
 /** Everything that covers the table at special moments. */

@@ -634,11 +634,11 @@ export class BackScene {
     return new THREE.Points(
       geometry,
       new THREE.PointsMaterial({
-        color: 0xcdd7ff,
+        color: 0xf2ead8, // warm ivory stars (QA-G-013: the periwinkle tint read teal/cyan on screen)
         size: 1.6,
         sizeAttenuation: false,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.85,
       }),
     );
   }

@@ -2,6 +2,17 @@
 
 Append-only per D-042. One row per asset ever imported into this (public) repo. Gate for every row: **owner sign-off + a license the owner approved for public distribution + SHA-256 verified against the visual repo manifest before copy**.
 
+## Import #6 - 2026-11-29 - Brand013 metallic wordmark PNG (Master036 task-28 placement; delegated per D-047)
+
+- **Scope:** exactly ONE new asset — the hero wordmark swap for the Task-28 menu placement (QA-V-078 / contract `final-corrected-master-v1.json`: "menu-template.html selects the exact owner-approved Brand013 metallic wordmark … 2172×724"). The other three Brand013 originals (full title, eclipse/corona, textless background) are optional cinematic alternatives and are **deliberately not imported** — individual runtime approval stays separate per QA-V-077/078. Brand11 SVGs (import #5) stay the conditional small-size fallback (header/favicon); the Menu12 solar plate stays unchanged (no duplicate corona).
+- **Provenance & verification:** package = `LO-V1-FINAL-CORRECTED-MASTER-036.zip`, retrieved from the owner's private Drive sync; package SHA-256 `dbcce1937d901f85bce1d247380212d8e932c87784c8d1adc7ae667e3a3b0bf7` / 69,523,589 bytes matched `contracts/final-corrected-master-v1.json` exactly; all **763/763 ZIP member hashes** verified against the package `files.json`; production tree materialized via the package `materialize.py` (315/315 files). The PNG below was re-verified from the extracted production copy BEFORE the repo copy; the repo copy is byte-identical (no re-encode). Owner approval of the four Brand013 originals is on record (QA-O-002, "approving everything").
+- **CSS note (not an asset, recorded for the trail):** the 15 Master036 production CSS families (tasks 10–25) were adopted verbatim into `apps/hotseat/src/ui/visual/` and imported in the package's registered order via `ui/v1-master.css` (audited: zero global selectors; the fixture28-only help-contrast `review.css` was NOT imported). Trigger rule: these styles activate with their component adapters (Stage 2 of the port, D-051); they are opt-in classes and inert until then.
+
+| # | assetId | SHA-256 | bytes | target |
+|---|---------|---------|-------|--------|
+| 1 | `LO-BRAND-METALLIC-WORDMARK-013` | `4174c00b0d011a2717e8695cc13f479f59809c93f27e0ec979a29b31db6dacd1` | 1611648 | `apps/hotseat/public/visual/LO-BRAND-METALLIC-WORDMARK-013.png` |
+
+
 ## Import #1 - 2026-11-27 - the 19 approved V6 card assets (D-042 gate LIFTED, D-045)
 
 - **Owner clearance (blanket, zero exceptions):** "All 19 cleared - I checked the AI tool terms and I am fine publishing them" - Gabor, 2026-11-27 (decision **D-045**; visual mailbox QA-G-017). Scope = the 18 approved V6 card faces + the V6 card back ONLY; captain portraits/masters/derivatives are NOT covered and still need their own clearance call at the export gate.

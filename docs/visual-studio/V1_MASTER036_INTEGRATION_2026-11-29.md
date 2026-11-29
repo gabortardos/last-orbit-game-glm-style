@@ -1,0 +1,53 @@
+# V1 Master036 integration — GAME port plan and Stage 1 assessment (2026-11-29)
+
+Owner directive: execute the complete V1 visual runtime integration of VISUAL's Final Corrected Master 036 (QA-V-078; visual checkpoint ec33a97). Per D-050 this run = Stage 1 of the staged port, executed to 100% of its own gates, with Stages 2+ registered. Companion records: `docs/11-decision-log.md` **D-051**, `docs/visual-studio/import-log.md` **#6**, `docs/NOW.md` session 26, VISUAL mailbox **QA-G-025**.
+
+## 1. Deterministic receipt (all exact)
+
+| Gate | Result |
+|---|---|
+| Visual repo checkpoint | ec33a973f403d6a348e194eb69b2d534c9442aa6 = origin/main at read time ✓ |
+| Contract | `contracts/final-corrected-master-v1.json` (manifest 0.63-v1-final-corrected-36) ✓ |
+| ZIP retrieval | owner's Drive sync (`…/AI/Last Orbit/UI/Card Collection V6 - complete set for joint approval/`) — the `gdown` network fetch is refused (private file); sync copy used ✓ |
+| Package hash | SHA-256 `dbcce193…3b0bf7`, 69,523,589 bytes — byte-exact match ✓ |
+| Member integrity | 763/763 hashes via package `files.json`, 0 mismatches ✓ |
+| Materialization | `materialize.py production` → 315/315 files ✓ |
+| GAME base | wiring committed on the contract's gameHead pin 9363308 before the port: `15921b1` (UI+tests), `8b38884` (assets+import-log #5), `0f3b707` (docs incl. D-050) ✓ |
+
+## 2. Stage 1 — actual port (all gates green)
+
+1. **Production CSS completion:** 15 families (hand, inspection, scene, motion, reveal, reaction, rupture, scan, discard, overlays *036-corrected*, help, results, lobby *036-corrected*, reference, consistency) copied verbatim to `apps/hotseat/src/ui/visual/` + `v1-master.css` importing them in the registered order. Audited: zero global selectors. Fixture28 help-contrast CSS **not** imported. (Corrected overlays/lobby CSS activate with their adapters — Stage 2.)
+2. **Task-28 brand placement:** `Setup.tsx` hero = Brand013 metallic wordmark PNG (import-log #6, hash-pinned, 2172×724) on the unchanged Menu12 plate; `.hero-title img` sizing rules already matched the menu contract; Brand11 = conditional small-size fallback (header/favicon retained); no corona duplication; three optional 013 originals not imported.
+3. **QA-V-068 fixed:** shared `visibleLogFor`/`projectLogEntry` (game-core `engine.ts`) used by `apps/server/src/views.ts` AND hotseat `LogFeed` — GIVE card identity ships only to the two participants; draw masking preserved; discard-pile cards deliberately public.
+4. **QA-V-070 fixed:** `metrics.ts` `winnerHandCount` prefers authorized public `handSizes` on sealed views; hotseat fallback to the real hand.
+5. **QA-V-072 fixed:** blank-join guards at `OnlineApp.connect` (UI boundary) and `OnlineConn.connect` (protocol boundary, before any room resolution); joiners joinById-only / hosts joinOrCreate-only verified in code.
+6. **QA-V-073 verified + adopted:** three display-copy corrections (Codex Mercury counterplay, Codex Mars power, `factions.ts`/`GameView.tsx` Mars blurbs) after engine verification; original CARD_INFO and rules untouched.
+
+**Assessment evidence:** 123/123 tests (117 base + 6 new: real-flow GIVE projection, synthetic projection matrix incl. spectators/hidden/public-pile, sealed-view + hotseat handSize shapes, blank-join boundary ×2), typecheck ×3, build green.
+
+## 3. Stages 2+ — planned port (registered, per INTEGRATION.md safe-port order)
+
+| Stage | Family | Replaces in GAME | Notes |
+|---|---|---|---|
+| 2 | Hand 18 + Inspection 19 + card-info | the acknowledged hand/stand-in + big-viewer detail console | LOHand/LOInspection contracts; stable React keys, ResizeObserver cleanup |
+| 3 | Overlays 27 (+ reaction 23, rupture 24, scan 25, discard 26 pairs) | current reaction/choice modals in `Overlays.tsx` | pending Map / rejected token / event locks; D-023 reference preserved |
+| 4 | Help 28 | native `title` migration (44 sites per QA-V-074 inventory) + contextual triggers | never inside action elements; sanitized authorized text only |
+| 5 | Results 30 (supersedes Victory 29) | ending ceremony presentation | authoritative minimal summary; sealed-view handSizes (Stage-1 fix feeds this) |
+| 6 | Lobby 31 | OnlineApp form/roster/settings presentation | host/join explicit; requestKey locks; D-043 seed rule preserved |
+| 7 | Reference 32 + canon | Codex/Briefing presentation layer | canon32 replaces canon15/16; no double-mount |
+| 8 | Motion 21 / Reveal 22 / Scene 20 wiring | capability-gated background motion + fail-closed reveal | reduced-motion priority |
+| 9 | QA-V-074 semantic sweep | 352 literal pictogram occurrences / 5 dynamic emoji sites / 44 titles | typed contextual map only — no blanket replacement |
+
+Each stage: port → tests + typecheck ×3 + build → desktop/mobile screenshot comparison → commit → next.
+
+## 4. Unresolved / open
+
+- Stages 2–9 above (the runtime component-family ports) — **planned, not yet actual**; the corrected overlays/lobby CSS is present but inert until Stage 2/6 activate their classes.
+- `LO_GLYPHS` parity check vs GAME's own 62-glyph registry (QA-V-074 pin `707fb7a5`) — Stage 2/9 input, not yet run this session.
+- Owner local check of the new hero wordmark (Stage 1's only visible change).
+- The master's own standing gates remain: actual A01–A24, owner/rights/release certification — unaffected by this port.
+
+## 5. Exact checkpoints (this session)
+
+- GAME before port: `93633080961c80690af11341f7c1652064caed04` (origin/main) → base wiring commits `15921b1`, `8b38884`, `0f3b707` → Stage-1 integration commits (this push).
+- VISUAL read at `ec33a973f403d6a348e194eb69b2d534c9442aa6`; mailbox reply QA-G-025 pushed as a new append-only commit on top.

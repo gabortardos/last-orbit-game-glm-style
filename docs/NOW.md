@@ -1,4 +1,33 @@
 # NOW — Current Status (update every work session; most recent on top; every entry must state the dev-plan step executed and what remains — Gábor's standing request, 2026-10-25)
+## Session 25 — VISUAL CORRECTION WIRING COMPLETE (packs 11–17): Header/Controls/Portrait/HUD CSS landed, portrait contract enforced, all suites green — 2026-11-29 ✅
+
+**Dev plan step executed:** the session-24 review round verdict — VISUAL's six correction packs (tasks 03–09) approved for wiring → finish porting them into the live UI. UI-only; engine untouched.
+
+- **CSS port completed in `ui/v1.css` (append-only block):** Header 13 verbatim, incl. the previously-missed `data-action="sound"/"leave"/"new-game"/"menu"` variants · Controls 14 + Portrait 16 appended byte-verbatim via file concat (opt-in `.lo-controls` on both Setup screens + GameView; `.lo-portrait-frame` contract: 600×800 art contained, never cropped) · HUD 17 appended `.lo-hud`-scoped with the fixture page globals (`*`/`html`/`body`/`.scene`) and the non-scoped `.review` tail excluded — the game keeps its own shell · Menu 12 contributed the hero wordmark rules as documented `.v1`-scoped adaptations (520px title width, contain wordmark, short-viewport cap — its stylesheet is a full-page fixture, not opt-in). GAME placement rules: `.homeworldtag`, detail/civcard/brief/pname frame placements, non-sticky header offset for the D-023 corner pair.
+- **Portrait contract enforced in code:** no silent wrong-face fallback anywhere — Codex SHEETS resolve to the avatar frame or the neutral brand glyph (the `?? 'flareskip'` fallback is gone); ceremony winner + handoff + detail + codex use the full 600×800 art; seats/reaction rows use the square 512s.
+- **Assets:** import-log **#5** — the 3 Brand 11 SVG marks (hero wordmark, horizontal lockup, emblem), SHA-256 pinned; Menu 12 + Header 13 consume them.
+- **Repair of the earlier sed damage:** both reaction `pname` rows still carried dangling `{p.faction` fragments after the original ternary was destroyed — rewritten clean (conditional avatar frame + name text); `Header.tsx` `const def` → `let` (TS1005).
+- **Verification:** typecheck ×3 green · **117/117 tests** (`v1render.test.tsx` updated for the new markup: HUD strip + shared nav in the deck, result frame + homeworldtag in the ceremony, hero wordmark + lo-nav-shell on the menu) · build green (CSS 62.97 kB) · game-core + rules docs untouched (no sim gate triggered).
+- **Known gaps (deliberate, owner-routed):** the HUD hand area stays the approved big-viewer until VISUAL's tasks 10/11 land (pack 17's hand replacement is explicitly a stand-in); the ceremony final outcome composition awaits VISUAL tasks 21/22; `.cornerctl` stays per D-023.
+
+**Next — OWNER:** local check (`npm run dev`, hard reload) — hero → table setup → command deck → reaction window → ceremony. Full per-screen checklist + the draft VISUAL mailbox note live in `docs/visual-studio/V1_WIRING_ASSESSMENT_2026-11-29.md`. On acceptance: commit the wiring (conventional, UI+docs together), production flip, owner-PC deploy per `docs/19`; the VISUAL note pushes only after owner approval.
+
+
+
+## Session 24 — POST-PLAY REVIEW PASS: brand mark, big viewer, big reveals, ending ceremony, portraits, starfield — 2026-11-28 ✅
+
+**Dev plan step executed:** owner post-play QA feedback (QA-G-013 lane) after the first full V1 game: the brand read as a low-res eyeball, hand cards shrank unreadably at 6+, scan/choice reveals were tiny, the approved ending was missing, the background cast teal, and civilization portraits were cropped. UI-only — engine untouched.
+
+- **Brand:** new `ui/Brand.tsx` vector mark (elliptical orbit + star + flagship dot on the last arc, currentColor, drops into hero + both topbars); wordmark and hero H1 moved to a serif display face (Georgia) per the approved website direction.
+- **Big viewer:** the hand became a fixed-min-width rail (cards no longer shrink below readability; overflow scrolls) and a new `bigslots` strip under it renders one full-size bigcard per hand kind (V6 face + name + timing + ×n badge); the selected card widens into a detail console (category, rules copy, every action + target list) dispatching the same engine commands as the old select-detail.
+- **One BigCard surface everywhere (owner: "one redesign applies everywhere"):** Deep-Space Scan / Deep Sight reveals, scrap peeks and the give/storm/snag choice hands now present full V6 faces with rules copy and pick-state footers (`revealgrid` / `bigpick`).
+- **Ending ceremony (approved results-v1):** `GameOverModal` renders the full-screen ceremony — winner portrait ringed over their homeworld, serif headline, ten race-stat tiles, metrics JSON export, and a muted defeat variant ("The Sun claimed the Rally") when nobody survives.
+- **Portraits never cropped:** Setup captain detail + Codex tiles use `object-fit: contain` (whole creature visible over its homeworld backdrop); Codex avatars enlarged to 72px.
+- **Background:** BackScene starfield tint `0xcdd7ff` (periwinkle → read teal) → warm ivory `0xf2ead8`; hero menu gained an animated CSS starfield (three drifting/twinkling layers over the approved menu background, `prefers-reduced-motion` honored).
+- **Verification:** typecheck ×3 green · **15/15 hotseat tests** (`v1render.test.tsx` extended: big viewer + COMMAND VIEW label, scenario bigcard, ceremony victory + defeat, starfield + brandmark) · build green · sim 16,500 games.
+- **Still open from the review:** the sun-rupture "hit" screen redesign and the animated-background depth pass — owner-routed to GLM (coordinate, don't duplicate).
+
+
 ## Session 23 — THE V1 INTERFACE PORT (the real "wire the whole v1 together") — hero menu, table setup, command deck, glyphs — 2026-11-28 ✅
 
 **Dev plan step executed:** owner, after the local check: "I'm pretty disappointed. zero element of the new ui is wired. why? same with the cards. and the background." → root-cause + fix. **Root cause (mine):** sessions 21–22 wired the approved ART into the OLD interface. The approved V1 interface (QA-V-041/QA-V-044) — hero menu, two-step table setup, three-column command deck, reaction frame, glyphs — was never ported; my handover's wiring checklist never listed it. Secondary: the owner's dev server has run since Nov 24 and the browser tab was stale (HMR did not surface the session-22 changes) — a hard reload was needed regardless.

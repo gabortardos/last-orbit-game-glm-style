@@ -13,21 +13,13 @@ import Glyph from './Glyph';
 import Briefing from './Briefing';
 import Codex from './Codex';
 import GameHeader, { type HeaderContext } from './Header';
+import Hand from './Hand';
+import Inspection from './Inspection';
+import { commandActions, commandPicker, CATEGORY, timingOf } from './handModel';
 import { CARD_FACE, CARD_BACK, CAPTAIN_AVATAR } from './visualAssets';
 import { FACTION_POWER } from './factions';
 
 const asStyle = (vars: Record<string, string>) => vars as CSSProperties;
-
-/** Approved card accent colors by category (V1 assembly deck.html) + the engine kind → category map. */
-const ACCENT: Record<string, string> = { catastrophe: '#e9a160', survival: '#71d8d1', action: '#a3c4e6', component: '#c5d5df' };
-const CATEGORY_LABEL: Record<string, string> = { catastrophe: 'Catastrophe', survival: 'Survival', action: 'Action', component: 'Component' };
-const CATEGORY: Record<CardKind, string> = {
-  rupture: 'catastrophe', containment: 'survival', coolant: 'component', hull: 'component',
-  storm: 'action', wind: 'action', override: 'action', deflector: 'action', flyby: 'action', burn: 'action', scan: 'action',
-  slingshot: 'action', requisition: 'action', boarding: 'action', ion_surge: 'action', tractor: 'action', reversal: 'action', salvage: 'action',
-};
-/** Cards that need a target captain (the rest play directly or open their own picker). */
-const TARGETED: CardKind[] = ['boarding', 'requisition', 'ion_surge', 'tractor'];
 
 /** D-031: every civilization's once-per-match power is a public chip at the table (Pillar 4). */
 const FACTION_CHIP: Record<FactionId, { label: string; title: string }> = {
@@ -77,9 +69,10 @@ interface Props {
 }
 
 /** The V1 command deck (QA-V-041 / QA-V-044): top status bar · captains + systems rail ·
- *  hand with select-then-act card detail · flight log column. The living solar system stays
- *  behind it (D-038 rung 1). Engine behavior is unchanged — every button dispatches the same
- *  commands the previous UI did. */
+ *  Master 036 Hand 18 card rail + Inspection 19 detail console · flight log column. The
+ *  living solar system stays behind it (D-038 rung 1). Engine behavior is unchanged —
+ *  every control dispatches the same commands the previous UI did (Stage 2, INTEGRATION.md
+ *  step 5: the QA-G-013 hand stand-in and big viewer were replaced by the master adapters). */
 export default function GameView({ game, viewer, humans, dispatch, error, report, onNewGame, remote }: Props) {
   const [choosing, setChoosing] = useState<CardKind[] | null>(null); // play awaiting target/salvage
   const [bashKind, setBashKind] = useState<CardKind | null>(null); // D-033 🌍 Kit Bash: which Component, then which victim
@@ -94,7 +87,6 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const active = game.players[game.activePlayer];
   const myTurn = game.phase === 'command' && game.activePlayer === viewer;
   const rupturesLeft = game.config.playerCount - 1 - game.rupturesOutOfGame;
-  const handKinds = [...new Set(me.hand)];
   const aliveOthers = game.players.filter((p) => p.alive && p.id !== me.id);
   const salvageOptions = [...new Set(game.discard.filter((c) => c !== 'rupture' && c !== 'containment'))];
   const topDiscard = game.discard.length > 0 ? game.discard[game.discard.length - 1] : null;
@@ -106,16 +98,6 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
     dispatch({ type: 'PLAY', player: viewer, cards, target, salvageKind });
     setChoosing(null);
     setSelected(null);
-  };
-  const timing = (k: CardKind): string => {
-    const i = CARD_INFO[k];
-    if (!i.playableInCommand) {
-      if (k === 'containment') return 'Auto-used when you draw a ☀️';
-      if (k === 'wind') return 'Bonus draw already happened';
-      if (k === 'deflector') return 'Reaction only — when you are attacked';
-      return 'Reaction windows only';
-    }
-    return i.pairable ? 'Command phase · pairable' : 'Command phase';
   };
   const phaseText = game.phase === 'reaction' ? 'Reaction window'
     : game.phase === 'choice' ? 'Decision pending'
@@ -236,97 +218,39 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           {myTurn && (
             <section className="panel">
               <div className="panelhead"><span>YOUR HAND</span><span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span></div>
-              <div className="hand">
-                {handKinds.map((k) => {
-                  const n = me.hand.filter((c) => c === k).length;
-                  return (
-                    <button
-                      key={k}
-                      className="handcard"
-                      style={asStyle({ '--accent': ACCENT[CATEGORY[k]] })}
-                      aria-pressed={sel === k}
-                      onClick={() => { setSelected(k); setChoosing(null); }}
-                      title={`${CARD_INFO[k].name} — ${timing(k)}. ${CARD_INFO[k].blurb}`}
-                    >
-                      <img className="handart" src={CARD_FACE[k]} alt={CARD_INFO[k].name} loading="lazy" draggable={false} />
-                      {n > 1 && <span className="qty">×{n}</span>}
-                      <div className="handtitle"><Glyph id={k} label="" /><strong>{CARD_INFO[k].name}</strong></div>
-                      <small>{timing(k)}</small>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="handnote">Select a card to read it, then act. Matching Components in pairs steal; a lone Component scraps for a peek at the deck.</p>
 
-              {/* QA-G-013: the big viewer — one full-size slot per hand card under the hand
-                  (face + name + rules copy, never cropped or shrunken); the selected card
-                  widens into the detail console with its actions. Nothing to read? The strip
-                  still fills the row so the layout never jumps. */}
-              <div className="bigslots" role="group" aria-label="COMMAND VIEW — every card at full size">
-                {handKinds.map((k) => {
-                  const n = me.hand.filter((c) => c === k).length;
-                  return (
-                    <button
-                      key={`big-${k}`}
-                      className={`bigcard ${sel === k ? 'on' : ''}`}
-                      style={asStyle({ '--accent': ACCENT[CATEGORY[k]] })}
-                      aria-pressed={sel === k}
-                      title={`${CARD_INFO[k].name} — ${timing(k)}. ${CARD_INFO[k].blurb}`}
-                      onClick={() => { setSelected(k); setChoosing(null); }}
-                    >
-                      <img className="face" src={CARD_FACE[k]} alt={CARD_INFO[k].name} loading="lazy" draggable={false} />
-                      {n > 1 && <span className="qty">×{n}</span>}
-                      <div className="bigcopy"><strong>{CARD_INFO[k].name}</strong><small>{timing(k)}</small></div>
-                    </button>
-                  );
-                })}
-                {sel && selInfo && (
-                  <article className="bigcard detail" style={asStyle({ '--accent': ACCENT[CATEGORY[sel]] })}>
-                    <div className="dethead"><Glyph id={sel} label="" /><div><small>{CATEGORY_LABEL[CATEGORY[sel]]} · {timing(sel)}</small><h3>{selInfo.name}{selN > 1 ? ` ×${selN}` : ''}</h3></div></div>
-                    <p className="copy">{selInfo.blurb}</p>
-                    <div className="actions">
-                      {!selInfo.playableInCommand && <button disabled>{timing(sel)}</button>}
-                      {selInfo.playableInCommand && selInfo.pairable && selN === 1 && (
-                        <button className="primary lo-btn" data-tone="primary" onClick={() => play([sel])}>Scrap one · peek at the deck</button>
-                      )}
-                      {selInfo.playableInCommand && selInfo.pairable && selN >= 2 && (
-                        <>
-                          <button className="primary lo-btn" data-tone="primary" onClick={() => setChoosing([sel, sel])}>Play matching pair · steal</button>
-                          <button onClick={() => play([sel])}>Scrap one · peek</button>
-                        </>
-                      )}
-                      {selInfo.playableInCommand && !selInfo.pairable && sel === 'salvage' && (
-                        <button className="primary lo-btn" data-tone="primary" disabled={salvageOptions.length === 0} onClick={() => setChoosing(['salvage'])}>Salvage from the discard →</button>
-                      )}
-                      {selInfo.playableInCommand && !selInfo.pairable && TARGETED.includes(sel) && (
-                        <button className="primary lo-btn" data-tone="primary" onClick={() => setChoosing([sel])}>Play · choose a target →</button>
-                      )}
-                      {selInfo.playableInCommand && !selInfo.pairable && sel !== 'salvage' && !TARGETED.includes(sel) && (
-                        <button className="primary lo-btn" data-tone="primary" onClick={() => play([sel])}>Play {selInfo.name}</button>
-                      )}
-                    </div>
-                    {choosing && choosing.length === 1 && choosing[0] === 'salvage' && (
-                      <div className="targetlist">
-                        <span className="hint">Salvage from discard:</span>
-                        {salvageOptions.length === 0 && <span className="hint"> (nothing salvageable)</span>}
-                        {salvageOptions.map((k) => (
-                          <button key={k} className="mini" title={CARD_INFO[k].blurb} onClick={() => play(['salvage'], undefined, k)}>{CARD_INFO[k].emoji} {CARD_INFO[k].name}</button>
-                        ))}
-                        <button className="ghost" onClick={() => setChoosing(null)}>Cancel</button>
-                      </div>
-                    )}
-                    {choosing && (choosing.length === 2 || TARGETED.includes(choosing[0])) && (
-                      <div className="targetlist">
-                        <span className="hint">Choose target:</span>
-                        {aliveOthers.map((p) => (
-                          <button key={p.id} className="mini" onClick={() => play(choosing, p.id)}>{p.name} ({handSize(game, p.id)})</button>
-                        ))}
-                        <button className="ghost" onClick={() => setChoosing(null)}>Cancel</button>
-                      </div>
-                    )}
-                  </article>
-                )}
-              </div>
+              {/* Master 036 Hand 18 (Stage 2, INTEGRATION.md step 5): the authorized card
+                  rail — stable keys, browse controls, roving focus — replaces the QA-G-013
+                  hand stand-in. Same engine commands as before; only presentation changed. */}
+              <Hand hand={me.hand} selected={sel} onSelect={(id) => { setSelected(id); setChoosing(null); }} />
+
+              {/* Master 036 Inspection 19: full card face + rules + command options, fed
+                  by commandActions/commandPicker view models that dispatch the identical
+                  PLAY/END_TURN_DRAW commands the previous big viewer did. Engine feedback
+                  (rejected command reasons) renders in the master's .inspect-status slot. */}
+              {sel && selInfo && (
+                <Inspection
+                  card={{ id: sel, name: selInfo.name, category: CATEGORY[sel], blurb: selInfo.blurb, src: CARD_FACE[sel], timing: timingOf(sel) }}
+                  count={selN}
+                  actions={commandActions(sel, selN, salvageOptions.length)}
+                  picker={commandPicker(choosing, { salvageOptions, targets: aliveOthers.map((p) => ({ id: p.id, name: p.name, handCount: handSize(game, p.id) })) })}
+                  status={error}
+                  onBack={() => { setSelected(null); setChoosing(null); }}
+                  onAction={(id) => {
+                    if (id === 'scrap') play([sel]);
+                    else if (id === 'pair') setChoosing([sel, sel]);
+                    else if (id === 'salvage-open') setChoosing(['salvage']);
+                    else if (id === 'target-open') setChoosing([sel]);
+                    else play([sel]);
+                  }}
+                  onChoose={(id) => {
+                    if (choosing && choosing.length === 1 && choosing[0] === 'salvage') play(['salvage'], undefined, id as CardKind);
+                    else if (choosing) play(choosing, Number(id));
+                  }}
+                  onCancel={() => setChoosing(null)}
+                />
+              )}
+
 
               {/* D-031 ♂ Mars: once-per-match free grab from the discard pile, opened as a
                   reaction window so one 📡 can cancel it (the run is spent either way). */}
@@ -402,7 +326,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                 </div>
                 <button className="primary lo-btn" data-tone="primary" onClick={() => dispatch({ type: 'END_TURN_DRAW', player: viewer })}>End turn · draw</button>
               </div>
-              {error && <div className="outcome red">{error}</div>}
+              {error && !sel && <div className="outcome red">{error}</div>}
             </section>
           )}
 

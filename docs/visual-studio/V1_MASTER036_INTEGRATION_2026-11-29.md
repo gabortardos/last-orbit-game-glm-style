@@ -51,3 +51,17 @@ Each stage: port → tests + typecheck ×3 + build → desktop/mobile screenshot
 
 - GAME before port: `93633080961c80690af11341f7c1652064caed04` (origin/main) → base wiring commits `15921b1`, `8b38884`, `0f3b707` → Stage-1 integration commits (this push).
 - VISUAL read at `ec33a973f403d6a348e194eb69b2d534c9442aa6`; mailbox reply QA-G-025 pushed as a new append-only commit on top.
+
+## 6. Stage 2 — actual port (append; owner authorization for stages 2–9 recorded 2026-11-29)
+
+**Scope:** Hand 18 + Inspection 19 + card-info presentation (INTEGRATION.md step 5, per the registered table above). Authorization: owner instruction to run Stages 2–9 consecutively — a scoped exception to D-050's one-step-per-run rule; D-050 itself stays in force for future sessions.
+
+**Implemented:**
+- `apps/hotseat/src/ui/handModel.ts` — pure view-model builders: `groupHand` (master `groups()` ordering), `timingOf` (byte-matches the master card-info `timing` contract; engine CARD_INFO stays authoritative — one accepted display delta: storm.category engine `catastrophe` wins over master `action`, no surface affected since storms never sit in hands), `commandActions`/`commandPicker` (the approved play set: pair / scrap / salvage / targeted / direct / unplayable, in the master's action-descriptor shape).
+- `apps/hotseat/src/ui/Hand.tsx` — Hand 18 adapter over the verbatim `visual/hand.css` family: `section.lo-hand` with `.hand-tools` (count + browse controls + live range readout), `.hand-rail` (role=region, stable keys), one `.hand-tile` per distinct kind (qty badge, face img, glyph, name, timing, selection), `.hand-empty`, `.hand-foot`. Browse/scroll/roving-focus ported 1:1 with ResizeObserver cleanup; SSR renders the static contract.
+- `apps/hotseat/src/ui/Inspection.tsx` — Inspection 19 adapter over `visual/inspection.css`: `.inspect-top` (kicker + back), `.inspect-grid` (frame + copy: heading, meta, rules, command options, optional picker, engine-feedback status slot), unauthorized/empty model clears the mount (`:empty` contract).
+- `apps/hotseat/src/ui/GameView.tsx` — the QA-G-013 hand stand-in and big-viewer detail console are replaced by the two adapters; every control dispatches the identical engine commands as before (`PLAY` / `END_TURN_DRAW`, same pairing/salvage/target flows, D-031/D-033 flare rows untouched). No stylesheet-only integration: the interfaces, interactions and states are wired.
+
+**Evidence:** typecheck ×3 green; suite 134/134 (was 123 after Stage 1) including new `hand-inspection.test.tsx`: timing parity, `groupHand` grouping, Hand 18 DOM contract (SSR), Inspection 19 DOM contract + empty/unauthorized clears, descriptor→legal-engine-command end-to-end (direct + targeted plays against real `createGame`/`applyCommand` states), GameView SSR smoke (adapters mounted, stand-ins gone, waiting-captain scenario surface unchanged); build green (verified in the stage gate run below).
+
+**Not in this stage (stays registered):** reaction/choice modals remain the current `Overlays.tsx` until Stage 3 — the master's overlay families are still inert CSS; A01–A24 real-browser matrix still pending (owner standing gate).

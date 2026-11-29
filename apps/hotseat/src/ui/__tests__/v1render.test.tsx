@@ -31,15 +31,17 @@ describe('V1 deck (approved design port)', () => {
     const html = renderToString(
       <GameView game={g} viewer={g.activePlayer} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
-    for (const s of ['table v1', 'YOUR HAND', 'handcard', 'handart', 'End turn · draw', 'FLIGHT LOG', 'CAPTAINS', 'SYSTEMS', 'Sun Fury', 'Your command', 'lo-hud hudstrip', 'lo-nav-shell']) {
+    for (const s of ['table v1', 'YOUR HAND', 'lo-hand', 'hand-tile', 'End turn · draw', 'FLIGHT LOG', 'CAPTAINS', 'SYSTEMS', 'Sun Fury', 'Your command', 'lo-hud hudstrip', 'lo-nav-shell']) {
       expect(html).toContain(s);
     }
     expect(html).toContain('LO-CAPT-EARTH-AVATAR-V1.webp'); // fleet captain avatar in the rail
     expect(html).toContain('<svg'); // approved glyphs inline
-    // QA-G-013: the big viewer stays; the brand mark moved into the shared navigation
-    for (const s of ['bigslots', 'bigcard', 'COMMAND VIEW', 'lo-nav-shell']) {
+    // Master 036 Stage 2: Hand 18 rail + Inspection 19 replaced the QA-G-013 stand-in
+    for (const s of ['Your authorized hand', 'hand-rail', 'hand-foot', 'lo-nav-shell']) {
       expect(html).toContain(s);
     }
+    expect(html).not.toContain('handcard'); // the hand stand-in is gone
+    expect(html).not.toContain('bigslots'); // the command-view big viewer is gone
     expect(html).not.toContain('seldetail'); // the cramped select-detail is gone
   });
 

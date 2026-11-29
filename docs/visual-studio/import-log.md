@@ -94,3 +94,17 @@ Append-only per D-042. One row per asset ever imported into this (public) repo. 
 |---|---------|---------|-------|--------|
 | 1 | `LO-UI-MENU-BG-002` | `3f1d7662bb0b1d9b3af6a39fa815d1bad6ec4c270706f8e4e468ea6f2b98b1dc` | 140854 | `apps/hotseat/public/visual/LO-UI-MENU-BG-002.webp` |
 | 2 | `LO-PICTOGRAM-PACK-001` (member `glyphs.js`, 62 glyphs) | `ba424ec806030366ef3ccec2db794fc21ade3e1492d6793e535cb8aebe90a58f` | 20784 | `apps/hotseat/src/ui/glyphs.ts` (inline SVG module) |
+
+
+## Import #5 - 2026-11-29 - 3 Brand 11 SVG marks (owner-approved review round; delegated per D-047)
+
+- **Owner clearance:** delegated per **D-047** (GAME approval = owner approval). Brand 11 (task 03) was verified in the 2026-11-29 six-sheet review round — tasks 03–09 (Brand/Menu/Header/Controls/Table/Portrait/HUD) all approved and usable for wiring; the HUD hand area is explicitly a task 10/11 stand-in and was excluded from porting.
+- **Verification:** each SVG SHA-256 + byte-size matched the pack files BEFORE copy (2026-11-29 wiring session); copies are byte-identical, no re-encode. Hashes below re-pinned from the repo copies at import-log time.
+- **Usage:** hero wordmark = menu title (Setup, Menu 12 task 04 contract — readable text via `alt`, never baked into background art); lockup + emblem = shared navigation lockups (Header 13 port). SVG as reviewed.
+- **CSS port note (not an asset import, recorded for the wiring trail):** Controls 14 + Portrait 16 appended to `ui/v1.css` byte-verbatim via file concat; Header 13 appended verbatim (plus its `data-action` variants); HUD 17 appended `.lo-hud`-scoped with the fixture page globals (`*`/`html`/`body`/`.scene`) and the non-scoped `.review` tail excluded; Menu 12 contributed the hero wordmark rules as documented `.v1`-scoped adaptations (its stylesheet is a full-page fixture, not opt-in).
+
+| # | assetId | SHA-256 | bytes | target |
+|---|---------|---------|-------|--------|
+| 1 | `LO-BRAND-11-HERO-WORDMARK` | `a9d5f4e835895960f8bd1b6bb7837927c964192f6a13856af04131a25043bc79` | 2329 | `apps/hotseat/public/visual/LO-BRAND-11-HERO-WORDMARK.svg` |
+| 2 | `LO-BRAND-11-LOCKUP-HORIZONTAL-LIGHT` | `1940997ed92b833efab3c38874703d4f6f1759e058ae50ba50d31aa5af3976cc` | 1562 | `apps/hotseat/public/visual/LO-BRAND-11-LOCKUP-HORIZONTAL-LIGHT.svg` |
+| 3 | `LO-BRAND-11-EMBLEM-GOLD` | `ed5a35944cbe7cf43585343ff9783d18269fe56695919e6c69f8582e532ce6d4` | 350 | `apps/hotseat/public/visual/LO-BRAND-11-EMBLEM-GOLD.svg` |

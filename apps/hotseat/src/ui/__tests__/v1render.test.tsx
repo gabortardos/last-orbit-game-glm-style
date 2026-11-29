@@ -89,7 +89,7 @@ describe('V1 deck (approved design port)', () => {
 
   it('renders the hero menu and the table setup', () => {
     const hero = renderToString(<Setup onStart={noop} onOnline={noop} />);
-    for (const s of ['screen hero v1', 'LO-UI-MENU-BG-002.webp', 'mode primary', 'Solo vs AI', 'Pass-and-play', 'Online', 'PREMIUM CLASSIC / RELEASE 1', 'starfield', 'lo-nav-shell', 'LO-BRAND-11-HERO-WORDMARK', 'hero-title']) {
+    for (const s of ['screen hero v1', 'LO-UI-MENU-BG-002.webp', 'mode primary', 'Solo vs AI', 'Pass-and-play', 'Online', 'PREMIUM CLASSIC / RELEASE 1', 'starfield', 'lo-nav-shell', 'LO-BRAND-METALLIC-WORDMARK-013', 'hero-title']) {
       expect(hero).toContain(s);
     }
   });

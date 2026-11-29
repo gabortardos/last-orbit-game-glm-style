@@ -19,7 +19,7 @@ export const FACTION_LABEL: Record<FactionId, string> = {
 export const FACTION_POWER: Record<FactionId, { planet: string; name: string; blurb: string; color: string }> = {
   flareskip: { planet: 'Mercury', name: 'Flare Skip', blurb: 'When attacked, redirect it for free (payload still grows).', color: '#e5c08b' },
   courtier: { planet: 'Venus', name: 'Court Favor', blurb: 'When requisitioned, flip it: they gift you instead.', color: '#e9b7a6' },
-  rustborn: { planet: 'Mars', name: 'Salvage Run', blurb: 'Take any discard card for free on your turn (📡-able).', color: '#e07a4f' },
+  rustborn: { planet: 'Mars', name: 'Salvage Run', blurb: 'Take a salvageable discard card for free on your turn (never ☀️/🛡; 📡-able).', color: '#e07a4f' },
   stormkin: { planet: 'Jupiter', name: 'Storm Shout', blurb: 'When you draw a storm, another captain jettisons instead.', color: '#78d5ce' },
   kitbash: { planet: 'Earth', name: 'Kit Bash', blurb: 'Play one ❄️/🛠️ as a full pair: siphon (📡-able, ↪️-able).', color: '#f2953f' },
   ringwall: { planet: 'Saturn', name: 'Ringwall', blurb: 'A theft of their cards fizzles (⚡/🧲 vandalism still bites).', color: '#9fe3d0' },

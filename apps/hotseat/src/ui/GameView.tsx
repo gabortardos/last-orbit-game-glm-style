@@ -41,7 +41,7 @@ const FACTION_CHIP: Record<FactionId, { label: string; title: string }> = {
   },
   rustborn: {
     label: '♂ Salvage Run',
-    title: '♂ Mars — Salvage Run: once per match, during your Command Phase, take any card from the discard pile for free (one 📡 can cancel it — the run is spent either way). Spent powers are public.',
+    title: '♂ Mars — Salvage Run: once per match, during your Command Phase, take any salvageable card from the discard pile for free (never ☀️ Ruptures or 🛡 Containments; one 📡 can cancel it — the run is spent either way). Spent powers are public.',
   },
   stormkin: {
     label: '♃ Storm Shout',

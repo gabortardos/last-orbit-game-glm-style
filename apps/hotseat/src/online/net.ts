@@ -92,10 +92,16 @@ export class OnlineConn {
   /** Hosts (joinOrCreate 'last_orbit') or joins a friend's room by code. */
   async connect(opts: ConnectOptions): Promise<void> {
     this.endpoint = opts.endpoint;
+    // QA-V-072 boundary: joining is explicit. A present-but-blank roomCode is a caller
+    // bug and must fail here — never fall through the truthiness branch into
+    // joinOrCreate, which would silently create a brand-new host table.
+    if (opts.roomCode !== undefined && opts.roomCode.trim() === '') {
+      throw new Error('Join requested with an empty room code.');
+    }
     const client = new Client(opts.endpoint);
     const hello = { name: opts.name };
     const room: Room = opts.roomCode
-      ? await client.joinById(opts.roomCode, hello)
+      ? await client.joinById(opts.roomCode.trim(), hello)
       : await client.joinOrCreate('last_orbit', {
           ...hello,
           playerCount: opts.playerCount,

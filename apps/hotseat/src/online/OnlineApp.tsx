@@ -164,6 +164,13 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
     setBusy(true);
     setError(null);
     try {
+      // QA-V-072: joining is an explicit act — an empty join code must be refused at
+      // the GAME boundary, never allowed to degrade into creating a brand-new room
+      // (the old truthiness branch sent '' → joinOrCreate → accidental host table).
+      if (!hosting && joinCode.trim() === '') {
+        setError('Enter the room code from the host — or switch to “Host a table”.');
+        return;
+      }
       const conn = ensureConn();
       await conn.connect({
         endpoint: endpoint.trim() || DEFAULT_ENDPOINT,

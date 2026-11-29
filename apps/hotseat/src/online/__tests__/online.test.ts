@@ -145,3 +145,21 @@ describe('view helpers (hidden information)', () => {
     expect(deckSize(online)).toBe(g.deck.length);
   });
 });
+
+describe('QA-V-072 — explicit join routing at the GAME boundary', () => {
+  it('a blank room code is refused before any room resolution (never degrades to host creation)', async () => {
+    const conn = new OnlineConn();
+    await expect(conn.connect({ endpoint: 'ws://localhost:2567', name: 'A', roomCode: '   ' }))
+      .rejects.toThrow(/empty room code/i);
+  });
+
+  it('a present room code still routes to joinById (the guard only fires on blanks)', async () => {
+    const conn = new OnlineConn();
+    // Unreachable endpoint on purpose: the failure must be a network failure,
+    // NOT the QA-V-072 boundary error — proving the code reached the join path.
+    const err = await conn
+      .connect({ endpoint: 'ws://127.0.0.1:1', name: 'A', roomCode: 'ABCD' })
+      .then(() => { throw new Error('connect should not resolve against a dead endpoint'); }, (e: unknown) => e);
+    expect(String((err as Error)?.message ?? err)).not.toMatch(/empty room code/i);
+  });
+});

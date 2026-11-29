@@ -1,0 +1,22 @@
+/* Only change the existing non-interactive gap, never panel opacity,
+   visibility, pointer handling, focus, z-index, or game action positions
+   in command/reaction/choice. No transition on layout or entry/exit. */
+.lo-scene-host[data-scenic="waiting"]:not([data-privacy="true"]) .lo-hud[data-view="waiting"] .scene-space{
+ min-height:clamp(240px,39vh,390px);
+}
+@media(max-width:1180px){
+ .lo-scene-host[data-scenic="waiting"]:not([data-privacy="true"]) .lo-hud[data-view="waiting"] .scene-space{min-height:clamp(175px,28vh,285px)}
+}
+@media(max-width:760px){
+ .lo-scene-host[data-scenic="waiting"]:not([data-privacy="true"]) .lo-hud[data-view="waiting"] .scene-space{min-height:clamp(100px,19vh,160px)}
+}
+/* No extra space on short screens, in forced colors, or behind privacy. */
+@media(max-height:649px),(forced-colors:active){
+ .lo-scene-host[data-scenic="waiting"]:not([data-privacy="true"]) .lo-hud[data-view="waiting"] .scene-space{min-height:clamp(100px,17vh,180px)}
+}
+@media(max-width:760px) and (max-height:649px), (max-width:760px) and (forced-colors:active){
+ .lo-scene-host[data-scenic="waiting"]:not([data-privacy="true"]) .lo-hud[data-view="waiting"] .scene-space{min-height:clamp(70px,12vh,110px)}
+}
+@media(max-height:480px){
+ .lo-scene-host[data-scenic="waiting"]:not([data-privacy="true"]) .lo-hud[data-view="waiting"] .scene-space{min-height:64px}
+}

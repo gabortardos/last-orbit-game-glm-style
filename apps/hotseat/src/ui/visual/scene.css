@@ -1,0 +1,21 @@
+/* Task 12: static cinematic backdrop; opt-in host, no state or engine changes. */
+.lo-scene-host{position:relative;isolation:isolate;background:#07101a;min-height:100vh}
+.lo-scene-host>.lo-scene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;user-select:none;background:radial-gradient(ellipse at 50% 25%,#263849,#07101a 75%)}
+.lo-scene-host>.lo-scene picture{display:block;width:100%;height:100%}
+.lo-scene-host>.lo-scene .lo-scene-art{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 45%;pointer-events:none}
+.lo-scene-host>.lo-scene .lo-scene-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,12,21,.35),transparent 40%,rgba(5,12,21,.22) 70%,rgba(5,12,21,.5));pointer-events:none}
+/* Do not lighten existing panel fills or reduce text contrast to expose the art. */
+.lo-scene-host .lo-hud .scene-space{min-height:clamp(100px,19vh,205px)}
+@media(max-width:760px){.lo-scene-host>.lo-scene .lo-scene-art{object-position:50% 50%}.lo-scene-host .lo-hud .scene-space{min-height:clamp(70px,12vh,120px)}}
+@media(max-height:480px){.lo-scene-host .lo-hud .scene-space{min-height:64px}}
+/* Handoff must be opaque across the whole viewport, including behind UI gaps.
+   GAME sets privacy on the host from its existing authorized handoff state. */
+.lo-scene-host[data-privacy="true"]>.lo-scene{visibility:hidden}
+.lo-scene-host[data-privacy="true"]{background:#080e18}
+@media(forced-colors:active){.lo-scene-host>.lo-scene{display:none}}
+/* Frame the solar focal point in the existing scenic gap rather than behind the HUD. */
+.lo-scene-host>.lo-scene picture{position:absolute;inset:clamp(72px,17vh,185px) 0 auto;height:100%;mask-image:linear-gradient(to bottom,transparent 0%,#000 9%);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 9%)}
+.lo-scene-host .lo-hud .scene-space{min-height:clamp(100px,17vh,180px)}
+@media(max-width:1180px){.lo-scene-host>.lo-scene picture{top:clamp(80px,23vh,210px)}}
+@media(max-width:760px){.lo-scene-host>.lo-scene picture{top:clamp(100px,39vh,345px)}.lo-scene-host .lo-hud .scene-space{min-height:clamp(70px,12vh,110px)}}
+@media(max-height:480px){.lo-scene-host>.lo-scene picture{top:80px}.lo-scene-host .lo-hud .scene-space{min-height:64px}}

@@ -1,0 +1,20 @@
+/* LAST ORBIT V1 — Master 036 production CSS (tasks 10–25), adopted verbatim in the
+   registered import order (import-order.json / docs/INTEGRATION.md, QA-V-078).
+   The earlier families (controls/menu/table/header/portrait/hud) remain in v1.css
+   from the packs 11–17 wiring (import-log #5). Opt-in component classes only —
+   verified no global body/html/:root selectors; no fixture or review CSS imported. */
+@import './visual/hand.css';
+@import './visual/inspection.css';
+@import './visual/scene.css';
+@import './visual/motion.css';
+@import './visual/reveal.css';
+@import './visual/reaction.css';
+@import './visual/rupture.css';
+@import './visual/scan.css';
+@import './visual/discard.css';
+@import './visual/overlays.css';
+@import './visual/help.css';
+@import './visual/results.css';
+@import './visual/lobby.css';
+@import './visual/reference.css';
+@import './visual/consistency.css';

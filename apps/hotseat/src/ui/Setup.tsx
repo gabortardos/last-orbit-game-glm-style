@@ -12,8 +12,12 @@ import { CAPTAIN_PORTRAIT, CAPTAIN_AVATAR } from './visualAssets';
 
 const AI_NAMES = ['Vega', 'Sirius', 'Altair', 'Rigel', 'Deneb'];
 const MENU_BG = '/visual/LO-UI-MENU-BG-002.webp';
-/** Brand 11 metallic hero wordmark (task 03 / QA-V-052, import-log #5) — intrinsic 720×210. */
-const BRAND_HERO = '/visual/LO-BRAND-11-HERO-WORDMARK.svg';
+/** Brand 013 metallic wordmark (task 28 / Master036, owner-approved QA-O-002 → QA-V-077;
+ *  import-log #6) — intrinsic 2172×724. Task 28 placement: the isolated wordmark alone on
+ *  the retained Menu 12 solar plate (no duplicate corona); the full-title/corona/textless
+ *  013 variants stay optional cinematic alternatives, and Brand 11 remains the conditional
+ *  small-size fallback in the shared header/favicon. */
+const BRAND_HERO = '/visual/LO-BRAND-METALLIC-WORDMARK-013.png';
 const asStyle = (vars: Record<string, string>) => vars as CSSProperties;
 
 /**
@@ -70,9 +74,10 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
         <main className="hero-main">
           <div className="hero-copy">
             <div className="micro">The Grand Solar Rally</div>
-            {/* Menu 12 (task 04): the metallic Brand 11 wordmark replaces the system-font
-                title — readable text via alt, never baked into the background art. */}
-            <h1 className="hero-title"><img src={BRAND_HERO} alt="LAST ORBIT" width={720} height={210} /></h1>
+            {/* Menu 12 plate (task 04) + Brand 013 metallic wordmark (task 28 Master036):
+                readable text via alt, never baked into the background art. Sizing rules
+                come from the registered menu contract (.hero-title img, max-height 200px). */}
+            <h1 className="hero-title"><img src={BRAND_HERO} alt="LAST ORBIT" width={2172} height={724} /></h1>
             <p className="subtitle">One final lap around the Sun</p>
             <p className="intro">Eight civilizations. One volatile star. Play your hand, outwit the other captains, and be the last flagship still flying.</p>
             <div className="modes">

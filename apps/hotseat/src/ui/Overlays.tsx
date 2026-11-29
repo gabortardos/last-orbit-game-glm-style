@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CARD_INFO, canAxialTilt, canCourtFavor, canRespond, canRingWall, eligibleReactorIds, furyDepthLimit, openRespondents } from '@last-orbit/game-core';
+import { CARD_INFO, canAxialTilt, canCourtFavor, canRespond, canRingWall, eligibleReactorIds, furyDepthLimit, openRespondents, visibleLogFor } from '@last-orbit/game-core';
 import type { CardKind, Command, LogEntry, MatchReport } from '@last-orbit/game-core';
 import { deckSize, handSize } from '../online/types';
 import type { ClientGame, PendingTimer } from '../online/types';
@@ -254,10 +254,11 @@ const reasonText = (r: string): string => ({
 /** The public event feed, filtered by visibility. */
 export function LogFeed({ game, viewer }: { game: ClientGame; viewer?: number }) {
   const v = viewer ?? game.activePlayer;
-  const visible = game.log.filter((e) => {
-    if (e.visibility === 'public' || e.visibility === 'hidden') return e.visibility === 'public';
-    return e.visibility.only === v;
-  });
+  // Shared privacy projection (QA-V-068 repair): the exact same rules online and
+  // hotseat — public entries stay public, { only: seat } entries go to their seat
+  // alone, and card identities are masked for seats with no authorized sight of
+  // them ('draw' since the P4 round; 'give' as of Master036 integration).
+  const visible = visibleLogFor(game.log, v);
   // PT feedback (2026-10-25): the FULL match history stays reachable — no 40-line cap,
   // and the autoscroll only fires when the reader is already near the bottom, so
   // scrolling back through history is never yanked away by a fresh entry.

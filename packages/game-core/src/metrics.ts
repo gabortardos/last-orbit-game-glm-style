@@ -1,3 +1,14 @@
+/** QA-V-070: the winner's true final hand count. Hotseat states carry the real hand;
+ *  online per-seat views (SeatView) seal every hand to [] but keep the public per-seat
+ *  handSizes — those stay authoritative whenever the hand itself is sealed, so a
+ *  nonwinner or neutral viewer never sees a fabricated zero. */
+function winnerHandCount(s: GameState): number {
+  const view = s as GameState & { handSizes?: number[] };
+  const size = view.handSizes?.[s.winner as number];
+  if (typeof size === 'number') return size;
+  return s.players[s.winner as number].hand.length;
+}
+
 import type { CardKind, GameState, LogEntry } from './types';
 
 export interface MatchReport {
@@ -126,6 +137,7 @@ export function matchReport(s: GameState): MatchReport {
     passTurnRate: s.turnCount > 0 ? 1 - turnsWithPlays.size / s.turnCount : 0,
     playedCounts,
     comeback,
-    winnerHandSize: s.winner !== null ? s.players[s.winner].hand.length : 0,
+    // QA-V-070: authorized handSizes (public counts) win over a sealed empty hand.
+    winnerHandSize: s.winner !== null ? winnerHandCount(s) : 0,
   };
 }

@@ -14,7 +14,8 @@
  * The view keeps the GameState field layout 1:1 so the client can reuse the
  * hotseat UI components on top of it (plus the extra fields below).
  */
-import type { GameState, LogEntry } from '@last-orbit/game-core';
+import { visibleLogFor } from '@last-orbit/game-core';
+import type { GameState } from '@last-orbit/game-core';
 
 /**
  * The pending decision's server-armed countdown (M3 online hardening).
@@ -46,17 +47,13 @@ export function seatView(
   version: number,
   deadlines?: ArmedDeadlines,
 ): SeatView {
-  const log: LogEntry[] = state.log
-    .filter((e) => e.visibility === 'public' || (typeof e.visibility === 'object' && e.visibility.only === seat))
-    .map((e) =>
-      // 'draw' events are public, but WHICH card left the deck is the drawer's business:
-      // hands are sealed, so the card must be too (P4 client hardening). Own draws keep
-      // `card` (the client's draw-reveal uses it); every other seat — and spectators —
-      // get the entry stripped to `deckLeft` for the feed.
-      e.type === 'draw' && e.data?.player !== seat
-        ? { ...e, data: { ...e.data, card: undefined } }
-        : e,
-    );
+  // Central privacy projection (QA-V-068 repair): 'hidden' never ships, { only }
+  // ships to its seat only, and card identities inside public entries are masked for
+  // seats without authorized sight — 'draw' per the P4 rule, 'give' per its own
+  // comment ("the exchange is public; the card shows only in each hand"), which the
+  // old inline filter did not enforce. Lives in game-core so online and hotseat
+  // share the exact same semantics.
+  const log = visibleLogFor(state.log, seat);
   // M3: the viewer's own countdown if they owe the decision; else the earliest
   // armed deadline (whose turn / who is being waited on). Spectators get the earliest.
   let timer: PendingTimer | null = null;

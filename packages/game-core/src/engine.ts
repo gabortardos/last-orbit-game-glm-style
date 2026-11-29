@@ -1,9 +1,35 @@
 import { ATTACK_REASONS, BASE_DECK, CONTAINMENT_COUNT, THEFT_REASONS } from './cards';
 import { randomInt, shuffled } from './rng';
-import type { GameConfig, GameState, LogVisibility, PlayerState } from './types';
+import type { GameConfig, GameState, LogEntry, LogVisibility, PlayerState } from './types';
 
 export function addLog(s: GameState, type: string, data?: Record<string, unknown>, visibility: LogVisibility = 'public'): void {
   s.log.push({ turn: s.turnCount, type, data, visibility });
+}
+
+/** The per-seat safe projection of one log entry (P4 client hardening, QA-V-068).
+ *  'hidden' entries are for nobody; `{ only }` entries ship to their seat alone; public
+ *  entries ship to everyone — but card identities inside them are masked for seats with
+ *  no authorized sight of that card:
+ *  - 'draw': WHICH card left the deck is the drawer's business (hands are sealed).
+ *  - 'give': the exchange is public, but the transferred card is known only to the two
+ *    hands it moved between ("the card shows only in each hand" — its own comment).
+ *  Cards that enter the public discard pile (storm_discard, forced_discard, rust_run,
+ *  salvage_take, snag_discard) are public knowledge and are deliberately not masked. */
+export function projectLogEntry(e: LogEntry, seat: number | null): LogEntry {
+  if (e.visibility === 'hidden') return e; // callers must exclude this entry via visibleLogFor
+  if (typeof e.visibility === 'object' && e.visibility.only !== seat) return e;
+  if (e.type === 'draw' && e.data?.player !== seat) return { ...e, data: { ...e.data, card: undefined } };
+  if (e.type === 'give' && e.data?.from !== seat && e.data?.to !== seat) return { ...e, data: { ...e.data, card: undefined } };
+  return e;
+}
+
+/** The authorized slice of the log for one seat (spectator: seat === null). One shared
+ *  projection for the online server (views.ts) and the hotseat feed (LogFeed) so the
+ *  visibility semantics can never drift between surfaces. */
+export function visibleLogFor(entries: LogEntry[], seat: number | null): LogEntry[] {
+  return entries
+    .filter((e) => e.visibility === 'public' || (typeof e.visibility === 'object' && e.visibility.only === seat))
+    .map((e) => projectLogEntry(e, seat));
 }
 
 export function cloneState(s: GameState): GameState {

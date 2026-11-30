@@ -82,3 +82,19 @@ Each stage: port → tests + typecheck ×3 + build → desktop/mobile screenshot
 **Evidence:** `npm run typecheck` ×3 green; suite **134/134**; `npm run sim` green (16,500 games, balance report unchanged). Gates re-run after every conversion batch; markup audited class-by-class against reaction/overlays/discard/scan/rupture/results/consistency CSS.
 
 **Not in this stage (stays registered):** `TimerBadge`/`CountdownRing` keep their online-only classes — inert in hotseat (`game.timer` is never set; the visible hotseat timers are OverlayTimer/SplitTimer); their family belongs to the online/lobby stage. `CardFace`/`CAPTAIN_AVATAR` usages in GameView/Setup/Codex/Briefing are out of Stage 3 scope (Stage 7 canon/reference). A01–A24 real-browser matrix still pending (owner standing gate).
+
+## 8. Menu repair — QA-V-079 (append; owner-reported regression, 2026-11-30)
+
+**Scope:** repair the broken main menu (owner localhost screenshots: enormous cropped metallic wordmark, inconsistent viewport-width background/header, displaced mode controls; VISUAL QA-V-079) and recover the interrupted integration session. UI-only; engine untouched.
+
+**Recovery:** Stages 2 (`a424529`) + 3 (`98737f6`) were intact locally but unpushed; baseline re-validated (134/134, typecheck ×3, build) before any edit; pushed together with this stage's fix commit.
+
+**Root cause:** the menu root is ONE element (`Setup.tsx` — `className="screen hero v1 lo-controls"`; App.tsx returns Setup directly), while all hero rules in `ui/v1.css` used descendant scopes (`.v1 .hero …`) → zero matches: wordmark at intrinsic 2172×724 (Brand013, import-log #6), `::before` plate dead, controls displaced. Confirmed against the verified Master036 cache (`~/.cache/lo036`; master `menu.css` hero contract: contain, max-height 200px, 135px short-desktop cap).
+
+**Fix:** 9 selectors re-scoped to the same-element `.v1.hero …` (containment block, plate `::before` ×2, responsive h1 ×2, 520px copy contract, mobile/short rules); `.hero-main`/`.hero-copy` descendants kept; `display:block` added to the wordmark img (one deliberate containment adaptation vs the master rules, recorded in-file) to remove the inline-baseline gap.
+
+**New regression harness (`npm run e2e`):** Playwright + system Chrome against the production build (`vite build` → preview): 10 tests asserting rendered geometry — document overflow ≤ viewport, wordmark ≤200px (135px short) + 3:1 aspect + never cropped, header/plate full-width, plate image present on `.v1.hero::before`, 520px copy cap, three in-viewport mode controls — plus interactions (first-visit briefing gate + Esc, sound toggle, Briefing/Civilizations + Esc, keyboard Enter operation, adjacent table-configuration route, header Menu return, mobile pass-and-play, reduced-motion starfield). Screenshots at 320/390/540/880/1440 + 880×620/1440×660 in gitignored `e2e/.evidence/` (private evidence), visually compared against the master menu-review sheet — composition matches. A unit pin (`v1css-scope.test.ts`) keeps the dead-scope pattern out of v1.css.
+
+**Evidence:** 137/137 unit · 10/10 e2e · typecheck ×3 · sim 16,500 · build green (e2e-gated).
+
+**Not in this stage (stays registered):** Stages 4–9 unchanged and next (per-stage gates now include e2e); the formal A01–A24 matrix remains the owner standing gate — this harness is an in-repo subset of it, not a replacement.

@@ -8,3 +8,8 @@ coverage/
 !.env.example
 *.log
 .vite/
+
+# Playwright browser-test evidence & artifacts (QA-V-079 harness; private evidence)
+e2e/.evidence/
+test-results/
+playwright-report/

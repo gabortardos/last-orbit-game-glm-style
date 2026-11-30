@@ -50,7 +50,7 @@
 .v1 .utility { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .v1 .hero-main { flex: 1; padding: clamp(55px, 10vh, 115px) 5.7vw 45px; display: flex; align-items: center; }
 .v1 .hero-copy { width: min(580px, 100%); }
-.v1 .hero h1 { font-size: clamp(54px, 7vw, 100px); font-weight: 850; line-height: .95; letter-spacing: -4px; margin: 17px 0 15px; text-shadow: 0 3px 16px #0008; color: #f3f5f7; }
+.v1.hero h1 { font-size: clamp(54px, 7vw, 100px); font-weight: 850; line-height: .95; letter-spacing: -4px; margin: 17px 0 15px; text-shadow: 0 3px 16px #0008; color: #f3f5f7; }
 .v1 .subtitle { font-size: 15px; letter-spacing: 5px; text-transform: uppercase; color: #ead6b2; margin: 0; }
 .v1 .intro { max-width: 470px; font-size: 16px; line-height: 1.55; color: #c3cfda; margin: 25px 0 26px; }
 .v1 .modes { display: grid; gap: 9px; max-width: 470px; }
@@ -249,7 +249,7 @@
   .v1 .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .v1 .main { grid-column: 1 / -1; grid-row: 1; } .v1 .rail { grid-column: 1; } .v1 .right { grid-column: 2; }
   .v1 .top { padding: 10px 12px; } .v1 .logbody { max-height: 220px; }
-  .v1 .hero::before { background-image: linear-gradient(90deg, #080e18f5, #080e18a5 60%, #080e1840), var(--bgimg); }
+  .v1.hero::before { background-image: linear-gradient(90deg, #080e18f5, #080e18a5 60%, #080e1840), var(--bgimg); }
   .v1 .setup-grid { grid-template-columns: 1fr; } .v1 .setup-title h2 { font-size: 30px; } .v1 .setup-main { padding: 20px 16px; }
   .v1 .cornerctl { top: auto; bottom: 64px; }
   .v1 .overlay { padding: 12px; }
@@ -263,8 +263,8 @@
   .v1 .actionbar > button { width: 100%; }
   .v1 .panelhead { padding: 10px 12px; } .v1 .mapfoot { padding: 10px; } .v1 .mapfoot h2 { font-size: 18px; }
   .v1 .topbar { padding: 14px 12px; } .v1 .brand { font-size: 12px; letter-spacing: 1px; } .v1 .brand .icon { width: 30px; height: 30px; }
-  .v1 .hero-main { padding: 65px 18px 35px; } .v1 .hero::before { background-position: 58% center; }
-  .v1 .hero h1 { font-size: 60px; letter-spacing: -2px; } .v1 .subtitle { font-size: 11px; letter-spacing: 3px; } .v1 .intro { font-size: 14px; }
+  .v1 .hero-main { padding: 65px 18px 35px; } .v1.hero::before { background-position: 58% center; }
+  .v1.hero h1 { font-size: 60px; letter-spacing: -2px; } .v1 .subtitle { font-size: 11px; letter-spacing: 3px; } .v1 .intro { font-size: 14px; }
   .v1 .bottomline { padding: 14px 18px; flex-wrap: wrap; font-size: 9px; }
   .v1 .setup-title { align-items: start; flex-wrap: wrap; } .v1 .setup-title h2 { font-size: 28px; }
   .v1 .detail { grid-template-columns: 1fr; } .v1 .portrait { min-height: 300px; max-height: 300px; } .v1 .detail-copy { padding: 18px; }
@@ -283,7 +283,7 @@
 .v1 .topbar .brand .brandmark { width: 30px; height: 30px; }
 .v1 .brand > span { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: 17px; letter-spacing: 4.5px; color: var(--ink); }
 .v1 .brand small { font-family: 'Segoe UI', system-ui, sans-serif; }
-.v1 .hero h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; letter-spacing: 1px; }
+.v1.hero h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; letter-spacing: 1px; }
 
 /* --- 2 · the hand rail: fixed minimum card width, scrolls when it must --- */
 .v1 .hand { display: flex; gap: 9px; overflow-x: auto; padding: 10px; scrollbar-width: thin; }
@@ -455,12 +455,18 @@
 .lo-hud :is(p,small,strong){overflow-wrap:anywhere}.lo-hud .handref .muted{min-width:0;max-width:100%}.lo-nav-shell .lo-context-copy strong{min-width:0;max-width:100%;overflow-wrap:anywhere}.lo-nav-shell .lo-context-copy{max-width:100%}
 
 /* ---------- GAME placements: Menu 12 hero + Portrait frames in v1 grids + HUD strip ---------- */
-/* Menu 12: the 520px title-width contract and the wordmark-as-image rules (task 04). */
-.v1 .hero .hero-copy { width: min(520px, 100%); }
-.v1 .hero h1.hero-title { width: 100%; margin: 0 0 15px; line-height: 1; }
-.v1 .hero h1.hero-title img { width: 100%; height: auto; object-fit: contain; object-position: left center; max-height: 200px; }
+/* Menu 12: the 520px title-width contract and the wordmark-as-image rules (task 04).
+   QA-V-079 (2026-11-30): the menu root is ONE element ("screen hero v1 lo-controls") —
+   the previous descendant selectors (.v1 .hero …) never matched it, so the wordmark
+   rendered at intrinsic 2172×724 and the plate/typography rules went dead. All hero
+   rules now use the same-element scope (.v1.hero …). display:block on the img is the
+   one deliberate addition beyond the master rules: it removes the inline-baseline gap
+   so the composed geometry matches the approved menu QA sheet. */
+.v1.hero .hero-copy { width: min(520px, 100%); }
+.v1.hero h1.hero-title { width: 100%; margin: 0 0 15px; line-height: 1; }
+.v1.hero h1.hero-title img { display: block; width: 100%; height: auto; object-fit: contain; object-position: left center; max-height: 200px; }
 @media (max-height: 700px) and (min-width: 601px) {
-  .v1 .hero h1.hero-title img { max-height: 135px; }
+  .v1.hero h1.hero-title img { max-height: 135px; }
 }
 /* Portrait 16 frames inside the legacy v1 grids (task 08 contract: contain, never cropped). */
 .v1 .detail .lo-portrait-frame { margin: 14px auto; align-self: center; }

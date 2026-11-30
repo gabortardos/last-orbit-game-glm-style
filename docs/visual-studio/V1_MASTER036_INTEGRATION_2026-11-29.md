@@ -120,3 +120,21 @@ Each stage: port → tests + typecheck ×3 + build → desktop/mobile screenshot
 
 **Not in this stage (stays registered):** QA-V-074's pictogram/emoji sweep (352 literal sites / 5 dynamic) — Stage 9; its **native-title part is closed by this stage**. Stages 5–9 next: Results 30 verify → Lobby 31 → Reference 32/canon → Motion/Reveal/Scene → QA-V-074 sweep.
 
+## 10. Stage 5 — Results 30 verify (append; same owner authorization, 2026-11-30)
+
+**Scope:** the registered Stage 5 ("Results 30 verify") — the Stage 3 ceremony early adoption reduced this to *verifying the already-adopted results contract* against the authoritative sources, plus its sealed-view handSizes note. No new master bytes shipped this stage.
+
+**Verification performed:**
+1. Master036 ZIP re-verified byte-exact from the owner Drive mount (`dbcce193…3b0bf7`); repo `visual/results.css` SHA-256 `b36b102e…d0a00` **===** the `production/results.css` member (byte-identical — zero CSS changes this stage).
+2. Authority read (not shipped): `docs/parents/030/results-contract.json` (QA-V-071 review-only, 7,975 B, `1048be57…be13e4`) and the `production/results.js` reference component (6,023 B, `4d51019b…f3dd7e`).
+3. Markup audit: the full `vr-*` contract is mounted (backdrop / brand / hero + eyebrow / tow / stage / champion / report + metrics dl / turns table / actions / note; `vr-defeat` variant; forced-colors + reduced-motion CSS all honored); mount-guard confirmed (only at actual `game_over` with an engine-derived report); GAME-owned export + new-game semantics preserved.
+
+**Two binding contract gaps found and repaired:**
+- **Standings hand counts (QA-V-070 display half):** the "Final standings" Cards column rendered the raw `p.hand.length` — a fabricated zero for every sealed online seat. Now `handSize(game, id)`: authorized public `handSizes` online, real hands hotseat (identical behavior locally). The engine-side metric (`matchReport().winnerHandSize`) was already correct and stays pinned.
+- **Viewer semantics (results-contract: "known winner → Victory, known authorized non-winner → Defeat, shared hotseat uses explicit null, never infer viewer from activePlayer"):** `Ceremony` gains an optional `viewer`, gated **online-only** (`remote`) so the hotseat shared screen keeps the group celebration (hotseat's `viewer` is the pass-and-play active seat — exactly what the contract forbids inferring). Defeat variant per the reference: master-aligned copy (`h1 Defeat`, "*{winner}* wins the Grand Solar Rally!", "*{viewer}* · Tow service dispatched" as narrative flavor), `GLYPH.disabled`, and the **neutral classic-solar plate** (`LO-UI-MENU-BG-002`) replacing the winner-homeworld backdrop — while the champion section always keeps the winner (never the losing captain).
+
+**Recorded, not repaired (stays open):** the neutral null-viewer presentation is unreachable — spectators never reach the results surface yet (docs/17 Derelict UX is the next online step); the 🏆/⬇︎ pictograms in the ceremony are **Stage 9 scope** (QA-V-074 sweep, no blanket replacement); the established "Match report" section label is retained over the reference's "Flight report" (recorded early-adoption copy).
+
+**Tests:** new SSR pin in `v1render.test.tsx` — sealed snapshot (purged hands + public `handSizes`) asserts the standings render 4/2/3/1 (not zeros) and the "4 cards" metric; group/own perspectives stay Victory with the homeworld backdrop; a known non-winner gets `lo-victory vr-defeat`, the Defeat copy, the tow line and the neutral plate, with the champion identity still the winner. **Battery:** typecheck ×3 · **146/146 unit** (was 145) · build green · **12/12 e2e** · sim 16,500 (balance report byte-unchanged).
+
+

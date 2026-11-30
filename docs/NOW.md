@@ -2,6 +2,21 @@
 
 ## Session 27 — QA-V-079 MENU REPAIR: hero scope fixed at source (.v1.hero), Playwright browser regression landed, recovery validated, Stages 2–3 pushed — 2026-11-30 ✅
 
+## Session 29 — MASTER 036 STAGE 5: Results 30 verify — contract byte-verified, two binding gaps repaired (QA-V-070 display + viewer semantics) — 2026-11-30 ✅
+
+**Dev plan step executed:** D-051 registered port, Stage 5 of Stages 2–9: verify the Results 30 ending-ceremony contract (Stage 3 early adoption) against the authoritative sources. UI-only; engine untouched (its QA-V-070 metric fix was already pinned).
+
+- **Verification:** Master036 ZIP re-verified byte-exact (`dbcce193…3b0bf7`) from the owner Drive mount; repo `visual/results.css` (`b36b102e…`) **byte-identical** to the `production/results.css` member — zero master bytes changed this stage. Authority read (not shipped): `docs/parents/030/results-contract.json` (`1048be57…`) + `production/results.js` reference (`4d51019b…`). Full `vr-*` markup audit green (all contract classes, defeat variant, forced-colors/reduced-motion, mount-guard, GAME-owned export/new-game semantics).
+- **Repair 1 — QA-V-070 display half:** the ceremony's "Final standings" Cards column rendered the raw `p.hand.length` — a fabricated zero for every sealed online seat. Now the authorized public `handSizes` online / real hands hotseat via the Stage-1 `handSize()` helper (identical local behavior).
+- **Repair 2 — viewer semantics (Results 30 binding contract):** known winner → Victory; known authorized non-winner → the Defeat variant (master-aligned copy, `GLYPH.disabled`, "*{viewer}* · Tow service dispatched", neutral classic-solar plate instead of the winner homeworld; champion section always the winner). Scoped **online-only** (`remote` gate) — the shared hotseat screen keeps the group celebration with an explicit null viewer (contract: never infer a viewer from activePlayer).
+- **Recorded, not repaired:** neutral null-viewer presentation unreachable (spectators never reach the results surface; docs/17 Derelict UX next); 🏆/⬇︎ pictograms = Stage 9 (QA-V-074 sweep); "Match report" label retained over the reference's "Flight report".
+- **Regression pin:** new SSR test — sealed snapshot (purged hands + public handSizes) renders 4/2/3/1 standings + "4 cards" metric; group/own perspectives stay Victory; non-winner gets `vr-defeat` + Defeat copy + tow line + neutral plate with the champion still the winner.
+- **Evidence (full battery):** typecheck ×3 · **146/146 unit** (was 145) · build green · **12/12 e2e** · sim 16,500 (balance report byte-unchanged).
+- **AI Nexus:** re-checked at session start — still unavailable (HTTP 404); standing local record unchanged.
+
+**Remaining (stages 6–9 next, same per-stage gate):** Lobby 31 → Reference 32/canon → Motion 21/Reveal 22/Scene 20 → QA-V-074 pictogram sweep. Owner standing gates unchanged: A01–A24 formal matrix, rights/release certification. VISUAL mailbox: QA-G-028 appended with the verify record.
+
+
 ## Session 28 — MASTER 036 STAGE 4: Help 28 + native-title migration — verbatim runtime port, 27-site contextual map, 145/145 + 12/12 e2e — 2026-11-30 ✅
 
 **Dev plan step executed:** D-051 registered port, Stage 4 of Stages 2–9 (owner authorization recorded in the integration doc §6): Help 28 (QA-V-069) + the native-title migration, per INTEGRATION.md safe-port order and the 033 migration-inventory policy. UI-only; engine untouched.

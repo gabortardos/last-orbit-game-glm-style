@@ -84,8 +84,15 @@ export function TimerBadge({ game, viewer, hud }: { game: ClientGame; viewer?: n
  *  (prototypes/results-v1), full screen: winner portrait on their homeworld,
  *  serif headline, race stats as tiles, the final table, then the actions.
  *  A defeat (everyone burned) gets the muted, non-gold variant. */
-export function Ceremony({ game, report, onNewGame }: { game: ClientGame; report: MatchReport; onNewGame: () => void }) {
+export function Ceremony({ game, report, onNewGame, viewer }: { game: ClientGame; report: MatchReport; onNewGame: () => void; viewer?: number }) {
   const winner = game.winner !== null ? game.players[game.winner] : null;
+  // Results 30 viewer semantics (docs/parents/030 results-contract): a known
+  // winner seat gets the Victory presentation, a known authorized non-winner
+  // gets the Defeat variant; the shared hotseat screen has no single viewer
+  // (explicit null → the group celebration — never infer a viewer from
+  // activePlayer). Spectators don't reach this surface yet (docs/17).
+  const lost = winner !== null && viewer !== undefined && viewer !== game.winner;
+  const loser = lost ? game.players[viewer as number] : null;
   const download = () => {
     const blob = new Blob([JSON.stringify({
       config: game.config,
@@ -115,9 +122,14 @@ export function Ceremony({ game, report, onNewGame }: { game: ClientGame; report
     ['Winner’s final hand', `${report.winnerHandSize} cards`],
   ];
   return (
-    <div className={`lo-victory ${winner ? '' : 'vr-defeat'}`}>
+    <div className={`lo-victory ${winner === null || lost ? 'vr-defeat' : ''}`}>
       <div className="vr-back" aria-hidden="true">
-        {winner?.faction && <img src={ENV_BACKGROUND[winner.faction]} alt="" />}
+        {/* Results 30: defeat keeps the neutral classic-solar plate, victory the winner homeworld. */}
+        {lost ? (
+          <img src="/visual/LO-UI-MENU-BG-002.webp" alt="" />
+        ) : (
+          winner?.faction && <img src={ENV_BACKGROUND[winner.faction]} alt="" />
+        )}
       </div>
       <div className="vr-wrap">
         <div className="vr-brand">
@@ -126,9 +138,16 @@ export function Ceremony({ game, report, onNewGame }: { game: ClientGame; report
           <span>Final reckoning</span>
         </div>
         <div className="vr-hero">
-          <span className="vr-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: winner ? GLYPH.victory : GLYPH.derelict }} />
+          <span className="vr-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: lost ? GLYPH.disabled : winner ? GLYPH.victory : GLYPH.derelict }} />
           <p className="vr-eyebrow">The Grand Solar Rally · Final Reckoning</p>
-          {winner ? (
+          {winner && lost ? (
+            <>
+              <h1>Defeat</h1>
+              <h2>{winner.name} wins the Grand Solar Rally!</h2>
+              <p>Your flagship is disabled and being towed home.</p>
+              <p className="vr-tow">{loser?.name ?? 'Your captain'} · Tow service dispatched</p>
+            </>
+          ) : winner ? (
             <>
               <h1>🏆 {winner.name} wins</h1>
               <h2>the Grand Solar Rally!</h2>
@@ -175,7 +194,8 @@ export function Ceremony({ game, report, onNewGame }: { game: ClientGame; report
                   {game.players.map((p) => (
                     <tr key={p.id} data-defeated={!p.alive}>
                       <td>{p.name}{p.alive ? '' : ' — towed home'}</td>
-                      <td>{p.hand.length}</td>
+                      {/* QA-V-070: authorized public handSizes online, real hands hotseat — never a fabricated zero. */}
+                      <td>{handSize(game, p.id)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1047,11 +1067,13 @@ function ScrapModal({ game, viewer }: { game: ClientGame; viewer?: number }) {
   );
 }
 
-function GameOverModal({ game, report, onNewGame }: { game: ClientGame; report: MatchReport | null; onNewGame: () => void }) {
+function GameOverModal({ game, report, onNewGame, viewer }: { game: ClientGame; report: MatchReport | null; onNewGame: () => void; viewer?: number }) {
   if (game.phase !== 'game_over' || !report) return null;
   // QA-G-013: the approved ending ceremony (visual repo prototypes/results-v1) —
-  // full-screen winner presentation instead of the cramped modal.
-  return <Ceremony game={game} report={report} onNewGame={onNewGame} />;
+  // full-screen winner presentation instead of the cramped modal. Master036
+  // Stage 5: viewer-scoped online (remote) only — hotseat stays the shared
+  // group celebration (Results 30: never infer a viewer from activePlayer).
+  return <Ceremony game={game} report={report} onNewGame={onNewGame} viewer={viewer} />;
 }
 
 /** Everything that covers the table at special moments. */
@@ -1073,7 +1095,7 @@ export function Modals({ game, dispatch, report, onNewGame, viewer, humans, remo
       {game.phase === 'choice' && game.awaiting?.type === 'storm_discard' && <StormModal game={game} dispatch={dispatch} humans={humans} />}
       {game.phase === 'choice' && game.awaiting?.type === 'snag_discard' && <SnagModal game={game} dispatch={dispatch} humans={humans} />}
       <GiveModal game={game} dispatch={dispatch} humans={humans} />
-      <GameOverModal game={game} report={report} onNewGame={onNewGame} />
+      <GameOverModal game={game} report={report} onNewGame={onNewGame} viewer={remote ? viewer : undefined} />
     </>
   );
 }

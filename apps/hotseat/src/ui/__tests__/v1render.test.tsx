@@ -11,6 +11,7 @@ vi.mock('../../audio', () => ({ isMuted: () => true, startAudio: () => {}, toggl
 import GameView from '../GameView';
 import Setup from '../Setup';
 import { Ceremony, Modals } from '../Overlays';
+import type { ClientGame } from '../../online/types';
 
 const FACTIONS: (FactionId | null)[] = ['kitbash', 'rustborn', 'ringwall', null];
 const noop = () => {};
@@ -87,6 +88,37 @@ describe('V1 deck (approved design port)', () => {
     for (const s of ['vr-portrait', 'vr-identity', 'wins', 'the Grand Solar Rally', 'Match report', 'vr-metric']) {
       expect(victory).toContain(s);
     }
+  });
+
+  it('Results 30 Stage 5: viewer-aware Victory/Defeat + authorized public handSizes (QA-V-070)', () => {
+    const { g } = gameWithAttack();
+    const win = { ...g, winner: 0 as number | null };
+    // Sealed online snapshot: hands purged client-side, authorized public handSizes aboard.
+    const sealed: ClientGame = {
+      ...win,
+      players: win.players.map((p) => ({ ...p, hand: [] })),
+      handSizes: [4, 2, 3, 1],
+    };
+    const report = matchReport(sealed);
+    // Shared hotseat screen (no viewer) keeps the group Victory celebration and
+    // reports the authorized public handSizes — never the fabricated zero.
+    const group = renderToString(<Ceremony game={sealed} report={report} onNewGame={noop} />);
+    for (const s of ['<td>4</td>', '<td>2</td>', '<td>3</td>', '<td>1</td>', '4 cards']) {
+      expect(group).toContain(s);
+    }
+    expect(group).toContain('LO-ENV-EARTH-BACKGROUND-V1.webp'); // winner homeworld backdrop
+    // Known non-winner seat → the Defeat variant: muted tone, tow line, neutral
+    // classic-solar plate — and the champion is still the winner.
+    const lost = renderToString(<Ceremony game={sealed} report={report} onNewGame={noop} viewer={1} />);
+    for (const s of ['lo-victory vr-defeat', '<h1>Defeat</h1>', 'Bram', 'wins the Grand Solar Rally!', 'Tow service dispatched', 'LO-UI-MENU-BG-002.webp']) {
+      expect(lost).toContain(s);
+    }
+    expect(lost).toContain('Amara'); // champion identity stays the winner
+    expect(lost).not.toContain('LO-ENV-EARTH-BACKGROUND-V1.webp');
+    // The winner's own seat still gets the Victory presentation.
+    const own = renderToString(<Ceremony game={sealed} report={report} onNewGame={noop} viewer={0} />);
+    expect(own).toContain('wins');
+    expect(own).not.toContain('Tow service dispatched');
   });
 
   it('renders the hero menu and the table setup', () => {

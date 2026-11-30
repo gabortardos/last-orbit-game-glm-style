@@ -136,6 +136,10 @@ test.describe('QA-V-079 menu geometry', () => {
       await expect(briefing).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(briefing).toBeHidden();
+      // Stage 7: closing the gate marks the captain briefed — a reload must not re-gate
+      await page.reload();
+      await page.waitForSelector('.v1.hero');
+      await expect(briefing).toBeHidden();
 
       // sound toggle flips its pressed state
       const sound = page.locator('[data-action="sound"]');

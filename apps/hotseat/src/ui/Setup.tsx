@@ -53,6 +53,12 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
     setRefModel({ contextKey: `setup-ref-${refSeq.current}`, initialView, modules: { sunFury, derelicts } });
   };
   const closeRef = () => {
+    // Stage 7 (D-051): parity with the old closeBriefing — closing the gate (or any
+    // briefing-opened reference) marks the captain briefed, or the gate re-triggers
+    // on the next mount. Header codex closes don't write (the old civs modal didn't).
+    if (refModel && (refModel.contextKey === 'setup-ref-gate' || refModel.initialView === 'briefing')) {
+      try { localStorage.setItem('lastorbit-briefed', '1'); } catch { /* private mode — fine */ }
+    }
     setRefModel(null);
     refTrigger.current?.focus();
   };

@@ -146,7 +146,12 @@ export default function App() {
         {reveal && (
           <DrawReveal game={game} reveal={reveal} solo={humans.length === 1} onDone={() => setReveal(null)} />
         )}
-        <GameView game={game} viewer={viewer} humans={humans} dispatch={dispatch} error={error} report={report} onNewGame={() => { setGame(null); setGateFor(null); setReveal(null); }} />
+        {/* Master036 Stage 8: authorized presentation facts — the pass-and-play handoff
+            wall (privacy) and the drawer-only reveal overlay (blocked); hotseat is always
+            connected, so `connected` keeps its default. */}
+        <GameView game={game} viewer={viewer} humans={humans} dispatch={dispatch} error={error} report={report}
+          privacy={game.phase === 'command' && gateFor !== null} blocked={reveal !== null}
+          onNewGame={() => { setGame(null); setGateFor(null); setReveal(null); }} />
       </div>
     </HelpProvider>
   );

@@ -96,3 +96,20 @@ export function referenceAsset(type: ReferenceAssetType, id: string): string | n
       return null;
   }
 }
+
+/**
+ * Master036 Stage 8 (Scene 20 art pins, QA-V-061): the approved static cinematic
+ * gameplay plate. Runtime ships the same-composition native WebP (1672×941) plus a
+ * compact WebP (960×540) selected at ≤760px & ≤1.5dppx by the `<source>` in
+ * SceneBackdrop; the 1672×941 PNG master stays the review/archive copy and is
+ * never a runtime source (master036 production contract). SHA-256 pins verified
+ * in docs/visual-studio/import-log.md #7 (LO-V1-SCENE-PACK-020 dependency chain).
+ */
+export const SCENE_ART = {
+  native: '/visual/LO-GAMEPLAY-SCENE-020.webp',
+  compact: '/visual/LO-GAMEPLAY-SCENE-020-compact.webp',
+} as const;
+
+/** Motion 21 drift tiles are CSS-bound — visual/motion.css resolves
+ *  assets/motion-far.svg + assets/motion-near.svg relative to its own directory
+ *  (src/ui/visual/assets/); deliberately no TS binding for them. */

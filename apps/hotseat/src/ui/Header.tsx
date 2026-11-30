@@ -10,7 +10,7 @@ import Glyph from './Glyph';
  * Pure presentation: the host owns authorization, callbacks and focus.
  */
 
-export type HeaderAction = 'briefing' | 'civilizations' | 'sound' | 'menu' | 'new-game' | 'leave';
+export type HeaderAction = 'briefing' | 'civilizations' | 'sound' | 'scene' | 'menu' | 'new-game' | 'leave';
 
 export type HeaderContext =
   | 'menu' | 'setup' | 'command' | 'waiting' | 'reaction' | 'choice' | 'handoff' | 'results';
@@ -30,17 +30,22 @@ const LABELS: Record<HeaderAction, { label: string; glyph: string }> = {
   briefing: { label: 'Briefing', glyph: 'help' },
   civilizations: { label: 'Civilizations', glyph: 'civilizations' },
   sound: { label: 'Sound off', glyph: 'sound-off' },
+  // Master036 Stage 8: the table's scene & motion preferences entry point
+  // (motion-contract: real settings in the existing accessible header controls).
+  scene: { label: 'Scene', glyph: 'settings' },
   menu: { label: 'Menu', glyph: 'back' },
   'new-game': { label: 'New game', glyph: 'back' },
   leave: { label: 'Leave table', glyph: 'back' },
 };
 
-/** Public reference controls survive every locked decision window (D-023 / header.js controls()). */
+/** Public reference controls survive every locked decision window (D-023 / header.js controls()).
+ *  Master036 Stage 8: 'scene' rides the unlocked table rows (command/waiting/results) —
+ *  decision windows stay locked to the reference pair, exactly like the master's lock. */
 const controlsFor = (context: HeaderContext): HeaderAction[] => {
   if (context === 'reaction' || context === 'choice' || context === 'handoff') return ['briefing', 'civilizations'];
   if (context === 'menu') return ['briefing', 'civilizations', 'sound'];
   if (context === 'setup') return ['briefing', 'civilizations', 'sound', 'menu'];
-  if (context === 'command' || context === 'waiting' || context === 'results') return ['briefing', 'civilizations', 'sound', 'new-game'];
+  if (context === 'command' || context === 'waiting' || context === 'results') return ['briefing', 'civilizations', 'sound', 'scene', 'new-game'];
   return ['leave']; // online contexts — wired with task 23
 };
 

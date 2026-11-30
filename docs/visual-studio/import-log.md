@@ -134,3 +134,17 @@ Append-only per D-042. One row per asset ever imported into this (public) repo. 
 | 2 | `docs/parents/028/help-contract.json` (QA-V-069 authority) | `5ccf021a2c8ea0d49593c333379cdfe36c22de25d13abcb4fabfd8fbd75f748a` | 1817 | reference-only, cached `~/.cache/lo036` (not shipped) |
 | 3 | `docs/parents/033/help-migration-inventory.json` (44-site title policy) | `e62ff0feb729a64464d44cca6ef6327618b7a685227bfa80984fa4d86961b1dd` | 2332 | reference-only, cached `~/.cache/lo036` (not shipped) |
 
+
+## Import #8 - 2026-11-30 - Master036 Stage 8: Scene 20 gameplay art + Motion 21 drift tiles (owner authorization per D-049/D-051, stages 2–9)
+
+- **Source pins:** the Scene/Motion/Reveal pack ZIP verified against its contract pins (sceneDependency `536e7a7b…`, motion `40af6513…`); every runtime asset below was SHA-256-verified against the package pins at extraction, then re-hashed from the repo copies at import-log time — byte-identical copies, no re-encode.
+- **Runtime controllers are ported, not shipped** (Help 28 convention, import #7): `production/motion.js` SHA-256 `f325567bd6068771db212f05b6abd3db6519d9bf1da0a7217d03403f45b9ce1f` → Motion 21 controller port (`SceneBackdrop.tsx`, dataset-driven sync/destroy); `production/reveal.js` SHA-256 `4301542e044767b3e95ff06dc74204c88d2c260502fd19f0d3b9374f823f55b8` → fail-closed ten-fact predicate port (`revealEligible`). The CSS family (scene.css / motion.css / reveal.css) is the byte-untouched Stage 1 import, activated this stage via `v1-master.css`.
+- **Not shipped:** the review master `LO-GAMEPLAY-SCENE-020.png` (2,189,945 B, SHA-256 `29e99931…`) stays the archive/review copy per the production contract — the two WebPs are the only runtime art sources.
+
+| # | assetId | SHA-256 | bytes | target |
+|---|---------|---------|-------|--------|
+| 1 | `LO-GAMEPLAY-SCENE-020` (native 1672×941 WebP) | `4b1f9b994cc81806f6fc628b523ab98f2bbbaad7579f94b9b411586d86bdbdff` | 192410 | `apps/hotseat/public/visual/LO-GAMEPLAY-SCENE-020.webp` |
+| 2 | `LO-GAMEPLAY-SCENE-020-compact` (960×540 WebP; `<source>` at ≤760px & ≤1.5dppx) | `d064219bd315c267f1fb2e514f99f0926b1c7cc3edd978ad27a6960074b3b57f` | 71682 | `apps/hotseat/public/visual/LO-GAMEPLAY-SCENE-020-compact.webp` |
+| 3 | `motion-far.svg` (Motion 21 far drift tile; resolved CSS-relative) | `6cff05e63c740c39c4a5afa0ef214aea2069360d267f9a521965d78143ac3220` | 3361 | `apps/hotseat/src/ui/visual/assets/motion-far.svg` |
+| 4 | `motion-near.svg` (Motion 21 near drift tile; resolved CSS-relative) | `9613baf16dfafb8390f577992e910f273ff673f3abb0a923afac3fd6d853a5ee` | 1262 | `apps/hotseat/src/ui/visual/assets/motion-near.svg` |
+

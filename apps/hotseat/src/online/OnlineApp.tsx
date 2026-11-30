@@ -621,6 +621,8 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
             : `Next up: ${view.players[view.activePlayer]?.name ?? '—'} — watch their move in the log.`}
         />
       )}
+      {/* Master036 Stage 8 authorized facts: link alive (reconnect window denies the
+          waiting gaps) and the drawer-only reveal overlay. Online has no handoff wall. */}
       <GameView
         game={view}
         viewer={mySeat}
@@ -630,6 +632,8 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
         report={report}
         onNewGame={exitToMenu}
         remote
+        connected={net === 'live'}
+        blocked={reveal !== null}
       />
       <div className="onlinebar">
         <span className="chip">🌐 {roomId}</span>

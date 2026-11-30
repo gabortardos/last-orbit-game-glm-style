@@ -20,6 +20,9 @@ import { CARD_FACE, CARD_BACK, CAPTAIN_AVATAR, referenceAsset } from './visualAs
 import { FACTION_POWER } from './factions';
 import HelpTip from './Help'; // Master036 Stage 4: Help 28 dedicated tips (QA-V-069 contract)
 import { DEEP_SIGHT_HELP, FACTION_POWER_TIP, kitBashHelp, salvageRunHelp } from './helpTexts';
+import SceneBackdrop, { revealEligible } from './SceneBackdrop'; // Master036 Stage 8: Scene 20 + Motion 21 + Reveal 22 (QA-V-061)
+import SceneSettings from './SceneSettings';
+import { loadScenePrefs, saveScenePrefs, type ScenePrefs } from './scenePrefs';
 
 /* D-031 chip tips moved to the Help 28 authorized descriptor map (helpTexts.FACTION_POWER_TIP, Stage 4). */
 
@@ -66,6 +69,13 @@ interface Props {
   viewer: number; // whose eyes we render through (solo vs AI: always the human's seat)
   humans: number[]; // human-controlled seats; the others are AI captains (online: just us)
   remote?: boolean; // online match: the other captains sit at their own screens
+  /** Master036 Stage 8 authorized presentation facts (INTEGRATION.md step 6):
+      privacy — the pass-and-play handoff wall is up (scene opaque, drift suspended);
+      blocked — a drawer-only overlay (draw reveal) covers the table;
+      connected — the online link is alive (hotseat omits it: always connected). */
+  privacy?: boolean;
+  blocked?: boolean;
+  connected?: boolean;
   dispatch: (cmd: Command) => void;
   error: string | null;
   report: MatchReport | null;
@@ -76,8 +86,11 @@ interface Props {
  *  Master 036 Hand 18 card rail + Inspection 19 detail console · flight log column. The
  *  living solar system stays behind it (D-038 rung 1). Engine behavior is unchanged —
  *  every control dispatches the same commands the previous UI did (Stage 2, INTEGRATION.md
- *  step 5: the QA-G-013 hand stand-in and big viewer were replaced by the master adapters). */
-export default function GameView({ game, viewer, humans, dispatch, error, report, onNewGame, remote }: Props) {
+ *  step 5: the QA-G-013 hand stand-in and big viewer were replaced by the master adapters).
+ *  Master 036 Stage 8: the approved Scene 20 plate hosts the whole table (or the legacy
+ *  D-038 WebGL scene while selected — never both), with real scene/motion settings and
+ *  the fail-closed Reveal 22 waiting gaps. */
+export default function GameView({ game, viewer, humans, dispatch, error, report, onNewGame, remote, privacy = false, blocked = false, connected = true }: Props) {
   const [choosing, setChoosing] = useState<CardKind[] | null>(null); // play awaiting target/salvage
   const [bashKind, setBashKind] = useState<CardKind | null>(null); // D-033 🌍 Kit Bash: which Component, then which victim
   const [selected, setSelected] = useState<CardKind | null>(null); // approved deck: select a card → read it → act
@@ -97,6 +110,22 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const closeRef = () => {
     setRefModel(null);
     refTrigger.current?.focus();
+  };
+  /** Master036 Stage 8: the table's real scene & motion preferences (motion-contract
+   *  "expose pause/mode in existing accessible settings"; reveal-contract scenic gaps
+   *  opt-in, default OFF). Persisted — the plate renders from the saved state. */
+  const [scenePrefs, setScenePrefs] = useState<ScenePrefs>(loadScenePrefs);
+  const [sceneOpen, setSceneOpen] = useState(false);
+  const sceneTrigger = useRef<HTMLElement | null>(null); // A15: closeScene refocuses the opener
+  const updateScenePrefs = (next: ScenePrefs) => { setScenePrefs(next); saveScenePrefs(next); };
+  const openScene = () => {
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    if (active instanceof HTMLElement) sceneTrigger.current = active;
+    setSceneOpen(true);
+  };
+  const closeScene = () => {
+    setSceneOpen(false);
+    sceneTrigger.current?.focus();
   };
   const solo = humans.length === 1;
   const me = game.players[viewer];
@@ -121,23 +150,46 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
         : myTurn ? 'Your command' : `${active.name}'s turn`;
   const pips = Array.from({ length: 5 }, (_, i) => <i key={i} className={i < game.sunFury ? 'on' : ''} />);
 
-  return (
+  // Master036 Stage 8 (INTEGRATION.md step 6): the approved plate replaces the legacy
+  // WebGL scene while selected — never stacked (scene-contract: GAME owns selection).
+  const plate = scenePrefs.backdrop === 'plate';
+  const headerCtx: HeaderContext = (game.phase === 'reaction' ? 'reaction'
+    : game.phase === 'choice' ? 'choice'
+      : game.phase === 'game_over' ? 'results'
+        : myTurn ? 'command' : 'waiting') as HeaderContext;
+  // Reveal 22 (reveal-contract): every fact derives from authoritative state; the
+  // predicate itself is fail-closed — any unknown/absent keeps the gaps compact.
+  const scenic = plate && revealEligible({
+    enabled: scenePrefs.scenic,
+    seated: true, // GameView mounts only for seated views (online spectators get their own screen)
+    connected, // online link alive; hotseat passes the default true
+    otherCaptainCommand: !myTurn && game.phase === 'command' && game.activePlayer !== viewer,
+    noPendingAction: game.phase === 'command' && game.awaiting === null,
+    noRequiredDecision: game.phase === 'command' && game.awaiting === null,
+    noOverlay: refModel === null && report === null && !blocked, // Reference dialogs + draw reveal
+    noPrivateHandoff: !privacy, // the pass-and-play handoff wall is up
+    noLocalAction: game.phase === 'command',
+    noOwnDeadline: !game.timer || game.timer.seat !== viewer,
+  });
+
+  const table = (
     <div className="table v1 lo-controls">
-      {/* D-038 rung 1: the solar system glows behind the deck (pure UI, lazy chunk) */}
-      <Suspense fallback={null}>
-        <SolarScene game={game} />
-      </Suspense>
+      {/* D-038 rung 1: the legacy WebGL solar system — mounted only while selected,
+          never alongside the Master036 plate (Stage 8 exclusivity rule). */}
+      {!plate && (
+        <Suspense fallback={null}>
+          <SolarScene game={game} />
+        </Suspense>
+      )}
       <GameHeader
-        context={(game.phase === 'reaction' ? 'reaction'
-          : game.phase === 'choice' ? 'choice'
-            : game.phase === 'game_over' ? 'results'
-              : myTurn ? 'command' : 'waiting') as HeaderContext}
+        context={headerCtx}
         phaseText={phaseText}
         muted={muted}
         onAction={(a) => {
           if (a === 'sound') { startAudio(); setMuted(toggleMuted()); }
           else if (a === 'briefing') openRef('briefing');
           else if (a === 'civilizations') openRef('codex');
+          else if (a === 'scene') openScene(); // Stage 8: scene & motion preferences
           else if (a === 'new-game') onNewGame();
         }}
       />
@@ -145,7 +197,9 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
       {/* HUD 17 (task 09 / QA-V-058): one public systems strip — exact engine counts,
           the public top-discard name, real direction words, conditional Fury (numeric +
           pips) and the engine-owned timer slot. Never any hidden-deck content. */}
-      <div className="lo-hud hudstrip">
+      {/* Stage 8: data-view mirrors the header context (reveal.css keys the waiting
+          gap off it); the non-interactive .scene-space slot exists only under the plate. */}
+      <div className="lo-hud hudstrip" data-view={headerCtx}>
         <div className="systems" style={{ '--metric-count': (game.config.modules.sunFury ? 6 : 5) + (game.timer ? 1 : 0) } as CSSProperties}>
           <div className="metric">
             <Glyph id="deck" label="Draw pile" />
@@ -177,6 +231,10 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           )}
           {game.timer && <div className="metric timercell"><TimerBadge game={game} viewer={viewer} hud /></div>}
         </div>
+        {/* Stage 8 (HUD 17 contract): the existing non-interactive gap that the approved
+            Reveal 22 grows while the table waits on other captains — no spacer anywhere
+            else; reveal.css owns every height change. */}
+        {plate && <div className="scene-space" aria-hidden="true" />}
       </div>
 
       <div className="layout">
@@ -391,7 +449,19 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
         <button className="ghost" onClick={() => openRef('briefing')}><Glyph id="help" label="Help" /></button>
       </div>
       <Reference model={refModel} assets={referenceAsset} onClose={closeRef} />
+      {/* Master036 Stage 8: scene & motion preferences — real, persisted settings
+          (motion-contract; reveal-contract recommendedDefault OFF). A15: closeScene
+          refocuses the Scene header trigger. */}
+      <SceneSettings open={sceneOpen} prefs={scenePrefs} onChange={updateScenePrefs} onClose={closeScene} />
       <ReviewFooter />
     </div>
   );
+  // The plate host wraps the WHOLE table (`.lo-scene-host` must contain `.lo-hud`
+  // for the scene/reveal gap selectors). Legacy mode returns the table unwrapped —
+  // exactly the pre-Stage-8 DOM.
+  return plate ? (
+    <SceneBackdrop privacy={privacy} scenic={scenic} mode={scenePrefs.motion} paused={scenePrefs.paused}>
+      {table}
+    </SceneBackdrop>
+  ) : table;
 }

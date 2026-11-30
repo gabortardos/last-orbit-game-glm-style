@@ -10,13 +10,13 @@ import { isMuted, startAudio, toggleMuted } from '../audio';
 import { LogFeed, Modals, TimerBadge } from './Overlays';
 import ReviewFooter from './ReviewFooter';
 import Glyph from './Glyph';
-import Briefing from './Briefing';
-import Codex from './Codex';
+import Reference, { type ReferenceModel } from './Reference';
+import type { ReferenceView } from './visual/canon32';
 import GameHeader, { type HeaderContext } from './Header';
 import Hand from './Hand';
 import Inspection from './Inspection';
 import { commandActions, commandPicker, CATEGORY, timingOf } from './handModel';
-import { CARD_FACE, CARD_BACK, CAPTAIN_AVATAR } from './visualAssets';
+import { CARD_FACE, CARD_BACK, CAPTAIN_AVATAR, referenceAsset } from './visualAssets';
 import { FACTION_POWER } from './factions';
 import HelpTip from './Help'; // Master036 Stage 4: Help 28 dedicated tips (QA-V-069 contract)
 import { DEEP_SIGHT_HELP, FACTION_POWER_TIP, kitBashHelp, salvageRunHelp } from './helpTexts';
@@ -81,11 +81,23 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const [choosing, setChoosing] = useState<CardKind[] | null>(null); // play awaiting target/salvage
   const [bashKind, setBashKind] = useState<CardKind | null>(null); // D-033 🌍 Kit Bash: which Component, then which victim
   const [selected, setSelected] = useState<CardKind | null>(null); // approved deck: select a card → read it → act
-  const [help, setHelp] = useState(false);
-  const [civs, setCivs] = useState(false);
   const [muted, setMuted] = useState(isMuted());
-  const helpBtn = useRef<HTMLButtonElement>(null); // A15: close returns focus to the opener
-  const civsBtn = useRef<HTMLButtonElement>(null);
+  /** Stage 7 (D-051): ONE authorized Reference dialog serves briefing + codex (+ cards),
+   *  top-layer mounted so it stays reachable above every window (D-023) — the old help/civs
+   *  overlay pair is gone. Modules come from the actual table config. */
+  const [refModel, setRefModel] = useState<ReferenceModel | null>(null);
+  const refSeq = useRef(0); // every open carries a unique contextKey (reference-contract)
+  const refTrigger = useRef<HTMLElement | null>(null); // A15: close returns focus to the opener
+  const openRef = (initialView: ReferenceView) => {
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    if (active instanceof HTMLElement) refTrigger.current = active;
+    refSeq.current += 1;
+    setRefModel({ contextKey: `table-ref-${refSeq.current}`, initialView, modules: game.config.modules });
+  };
+  const closeRef = () => {
+    setRefModel(null);
+    refTrigger.current?.focus();
+  };
   const solo = humans.length === 1;
   const me = game.players[viewer];
   const active = game.players[game.activePlayer];
@@ -124,8 +136,8 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
         muted={muted}
         onAction={(a) => {
           if (a === 'sound') { startAudio(); setMuted(toggleMuted()); }
-          else if (a === 'briefing') setHelp(true);
-          else if (a === 'civilizations') setCivs(true);
+          else if (a === 'briefing') openRef('briefing');
+          else if (a === 'civilizations') openRef('codex');
           else if (a === 'new-game') onNewGame();
         }}
       />
@@ -371,17 +383,14 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
 
       <Modals game={game} dispatch={dispatch} report={report} onNewGame={onNewGame} viewer={viewer} humans={humans} remote={remote} />
 
-      {/* D-023: help + codex stay reachable above every window, even mid-reaction.
-          These are also the A15 focus-return targets now that the header moved into
-          the shared navigation (the refs used to sit on the old top-bar buttons).
-          Help 28 (Stage 4): redundant native titles removed — the visible labels are
-          the accessible explanation (obvious labeled navigation takes no tip). */}
+      {/* D-023: the Reference stays reachable above every window, even mid-reaction —
+          the native <dialog> renders in the top layer. A15 focus-return: closeRef hands
+          focus back to whichever authorized trigger opened it (header or cornerctl). */}
       <div className="cornerctl">
-        <button ref={civsBtn} className="ghost" onClick={() => setCivs(true)}><Glyph id="civilizations" label="Civilizations" /></button>
-        <button ref={helpBtn} className="ghost" onClick={() => setHelp(true)}><Glyph id="help" label="Help" /></button>
+        <button className="ghost" onClick={() => openRef('codex')}><Glyph id="civilizations" label="Civilizations" /></button>
+        <button className="ghost" onClick={() => openRef('briefing')}><Glyph id="help" label="Help" /></button>
       </div>
-      {help && <Briefing onClose={() => { setHelp(false); helpBtn.current?.focus(); }} sunFury={game.config.modules.sunFury} derelicts={game.config.modules.derelicts} />}
-      {civs && <Codex onClose={() => { setCivs(false); civsBtn.current?.focus(); }} />}
+      <Reference model={refModel} assets={referenceAsset} onClose={closeRef} />
       <ReviewFooter />
     </div>
   );

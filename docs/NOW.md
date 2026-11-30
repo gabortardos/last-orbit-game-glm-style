@@ -1,5 +1,23 @@
 # NOW — Current Status (update every work session; most recent on top; every entry must state the dev-plan step executed and what remains — Gábor's standing request, 2026-10-25)
 
+## Session 31 — MASTER 036 STAGE 7: Reference 32 + canon32 — Briefing+Codex replaced by the single .lo-reference 3-view adapter, card copy byte-equal to the engine — 2026-11-30 ✅
+
+**Dev plan step executed:** D-051 registered port, Stage 7 of Stages 2–9: Reference 32 (QA-V-069 surface) — `Briefing.tsx` + `Codex.tsx` deleted and replaced by one canon32-driven `Reference.tsx` adapter; briefing gate, Escape close and D-023 top-layer reachability preserved. UI-only; engine untouched.
+
+- **Authority:** `production/reference.js` (32) + `canon.js` re-read from the verified cache (`dbcce193…3b0bf7`); `reference.css` byte-identical since Stage 1, now activated. No new master bytes (import-log unchanged).
+- **New `ui/visual/canon32.ts`:** the verbatim archive — meta, types, 8 sheets, 8 civs (hooks as plain sentences; Setup renders the "Comedy well:" prefix itself), 18 cards, 6 sections, 5 deck-order groups, sourceHashes, `CIV_FACTION` binding, `canonCard`/`canonSheet`/`cardOrder`, `correctedBriefingSection` (the 4 GAME-verified corrections), `BRIEFING_NOTES` (3 r-notes), `applyModuleSpans` (`data-state` on/off/unknown against live table booleans).
+- **Integrity catch (the reason the parity pin exists):** the hand-rebuilt card copy initially drifted from the engine (e.g. ion_surge blurb, Solar Rupture/Comms Override names) — the new byte-equal `CARD_INFO` test caught it before landing; canon32 now carries engine names/blurbs byte-for-byte. Engine stays authoritative.
+- **Adapter `ui/Reference.tsx`:** native `<dialog class="lo-reference">` (top layer → D-023 reachability), `onCancel` → the contract's `escape` close, unique `data-context` per open + dismissed-set replay guard (stale close can't kill a fresh open), `isValidReferenceModel` (the old `update()` guard), three views (`r-briefing` / `r-codex` / `r-cards`) with tab memory, focus-return to the opener, footer brandline (`r-brandline` + codex glyph). `visualAssets.referenceAsset()` resolves card→V6 face, portrait, env thumb; brand→null (no approved hero asset — recorded).
+- **Rewires:** Setup — single `refModel` + first-visit gate at mount (`contextKey setup-ref-gate`; `closeRef` restores the `lastorbit-briefed` localStorage write — regression caught in self-review before the battery) + header Briefing/Civilizations; GameView — help/civs modal state deleted, `modules: game.config.modules` passed, header + cornerctl open the same adapter (contextKey `table-ref-N`).
+- **Deletions:** `Briefing.tsx` + `Codex.tsx` removed; repo-wide grep: zero lingering imports/usages (docs history excepted).
+- **Regression pins:** `reference.test.tsx` (13 SSR tests — archive integrity, **byte-equal CARD_INFO parity**, 4 corrections + 3 r-notes verbatim, module-span resolution, three-view renders incl. assets + deck-order position, closed-by-default null gate, Setup gate render); `e2e/menu.spec.ts` re-anchored to `dialog.lo-reference[open][data-view=…]` + `.r-codex` (gate → Escape → header opens → codex, live on the production build).
+- **Evidence (full battery):** typecheck ×3 · **165/165 unit** (was 152) · build green (e2e-gated) · **12/12 e2e** · sim 16,500 (balance report byte-unchanged).
+- **AI Nexus:** re-checked at session start — still unavailable (HTTP 404); standing local record unchanged.
+
+**Remaining (stages 8–9 next, same per-stage gate):** Motion 21 / Reveal 22 / Scene 20 → QA-V-074 pictogram sweep (352 literal / 5 dynamic sites). Owner standing gates unchanged: A01–A24 formal matrix, rights/release certification.
+
+
+
 ## Session 30 — MASTER 036 STAGE 6: Lobby 31 — online pre-game moved onto the approved lb-* family, clipboard/start-lock contract behaviors tightened — 2026-11-30 ✅
 
 **Dev plan step executed:** D-051 registered port, Stage 6 of Stages 2–9: Lobby 31 (QA-V-072 presentation half) — OnlineApp form/roster/settings presentation onto the imported lobby.css family. UI-only; engine untouched.

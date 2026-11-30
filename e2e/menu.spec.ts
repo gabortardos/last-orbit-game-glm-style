@@ -131,7 +131,8 @@ test.describe('QA-V-079 menu geometry', () => {
     test('briefing gate, header utilities, sound toggle and mode navigation all work', async ({ page }) => {
       await page.goto('/'); // first visit → the briefing gate is visible
       await page.waitForSelector('.v1.hero');
-      const briefing = page.locator('.modal.wide.briefing');
+      // Stage 7 (D-051): the authorized Reference 32 dialog replaced the old briefing modal
+      const briefing = page.locator('dialog.lo-reference[open][data-view="briefing"]');
       await expect(briefing).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(briefing).toBeHidden();
@@ -148,7 +149,7 @@ test.describe('QA-V-079 menu geometry', () => {
       await page.keyboard.press('Escape');
       await expect(briefing).toBeHidden();
       await page.locator('[data-action="civilizations"]').click();
-      const civs = page.locator('.civgrid');
+      const civs = page.locator('dialog.lo-reference[open] .r-codex');
       await expect(civs).toBeVisible();
       await page.screenshot({ path: 'e2e/.evidence/menu-1440x900-codex.png' });
       await page.keyboard.press('Escape');

@@ -8,6 +8,8 @@
  * (asset-bindings.json cross-check; QA-V-036 faction mapping re-verified 8/8).
  */
 import type { CardKind, FactionId } from '@last-orbit/game-core';
+import { CIV_FACTION } from './visual/canon32';
+import type { CivId } from './visual/canon32';
 
 /** engine CardKind → V6 export id fragment (asset-bindings.json `card` list, exact). */
 const V6_ID: Record<CardKind, string> = {
@@ -68,3 +70,29 @@ export const ENV_BACKGROUND: Record<FactionId, string> = Object.fromEntries(
 export const ENV_THUMB: Record<FactionId, string> = Object.fromEntries(
   (Object.keys(PLANET) as FactionId[]).map((f) => [f, `/visual/LO-ENV-${PLANET[f]}-THUMB-V1.webp`]),
 ) as Record<FactionId, string>;
+
+/**
+ * Reference 32 resolver (Stage 7, D-051) — the adapter's typed asset bridge.
+ * Approved assets only; returns null when nothing is bound (the adapter renders
+ * no `<img>` — never an invented asset). `brand` binds nothing yet: reference.js
+ * shipped no briefing imagery, and no hero asset is import-log approved.
+ */
+export type ReferenceAssetType = 'brand' | 'environment' | 'portrait' | 'card';
+export function referenceAsset(type: ReferenceAssetType, id: string): string | null {
+  switch (type) {
+    case 'card': {
+      const kind = id as CardKind;
+      return kind in V6_ID ? CARD_FACE[kind] : null;
+    }
+    case 'portrait': {
+      const faction = CIV_FACTION[id as CivId];
+      return faction ? CAPTAIN_PORTRAIT[faction] : null;
+    }
+    case 'environment': {
+      const faction = CIV_FACTION[id as CivId];
+      return faction ? ENV_THUMB[faction] : null;
+    }
+    default:
+      return null;
+  }
+}

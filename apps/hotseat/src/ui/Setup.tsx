@@ -1,14 +1,15 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import type { FactionId } from '@last-orbit/game-core';
 import type { StartOptions } from '../App';
-import Briefing from './Briefing';
-import Codex, { CIVS } from './Codex';
+import Reference, { type ReferenceModel } from './Reference';
+import { CIVS } from './visual/canon32';
+import type { ReferenceView } from './visual/canon32';
 import { FACTION_LABEL, FACTION_POWER } from './factions';
 import { isMuted, startAudio, toggleMuted } from '../audio';
 import Glyph from './Glyph';
 import GameHeader, { type HeaderAction } from './Header';
 import ReviewFooter from './ReviewFooter';
-import { CAPTAIN_PORTRAIT, CAPTAIN_AVATAR } from './visualAssets';
+import { CAPTAIN_PORTRAIT, CAPTAIN_AVATAR, referenceAsset } from './visualAssets';
 
 const AI_NAMES = ['Vega', 'Sirius', 'Altair', 'Rigel', 'Deneb'];
 const MENU_BG = '/visual/LO-UI-MENU-BG-002.webp';
@@ -35,11 +36,26 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
   const [sunFury, setSunFury] = useState(true);
   const [derelicts, setDerelicts] = useState(true);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000) + 1);
-  const [civs, setCivs] = useState(false);
-  const [briefing, setBriefing] = useState(() => {
-    try { return !localStorage.getItem('lastorbit-briefed'); } catch { return true; }
-  });
   const [muted, setMuted] = useState(isMuted());
+  /** Stage 7 (D-051): ONE authorized Reference dialog serves briefing + codex (+ cards) —
+   *  no parallel dialog mount. The first-visit gate stays: without `lastorbit-briefed`
+   *  the briefing view opens on mount (same localStorage key the old gate used). */
+  const [refModel, setRefModel] = useState<ReferenceModel | null>(() => {
+    const gated = (() => { try { return !localStorage.getItem('lastorbit-briefed'); } catch { return true; } })();
+    return gated ? { contextKey: 'setup-ref-gate', initialView: 'briefing' as const, modules: { sunFury, derelicts } } : null;
+  });
+  const refSeq = useRef(0); // every open carries a unique contextKey (reference-contract)
+  const refTrigger = useRef<HTMLElement | null>(null); // focus returns to the authorized trigger
+  const openRef = (initialView: ReferenceView) => {
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    if (active instanceof HTMLElement) refTrigger.current = active;
+    refSeq.current += 1;
+    setRefModel({ contextKey: `setup-ref-${refSeq.current}`, initialView, modules: { sunFury, derelicts } });
+  };
+  const closeRef = () => {
+    setRefModel(null);
+    refTrigger.current?.focus();
+  };
 
   const begin = () => {
     const humans = mode === 'solo' ? [0] : Array.from({ length: count }, (_, i) => i);
@@ -53,16 +69,12 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
   const toggleSound = () => { startAudio(); setMuted(toggleMuted()); };
   const seatName = (i: number) => (mode === 'solo' ? (i === 0 ? names[0] || 'You' : AI_NAMES[i - 1]) : names[i] || `Captain ${i + 1}`);
   const seatIsHuman = (i: number) => (mode === 'solo' ? i === 0 : true);
-  const closeBriefing = () => {
-    try { localStorage.setItem('lastorbit-briefed', '1'); } catch { /* private mode — fine */ }
-    setBriefing(false);
-  };
 
   // Header 13 shared navigation (task 05): one instance, real callbacks only.
   const onHeaderAction = (a: HeaderAction) => {
     if (a === 'sound') { startAudio(); setMuted(toggleMuted()); }
-    else if (a === 'briefing') setBriefing(true);
-    else if (a === 'civilizations') setCivs(true);
+    else if (a === 'briefing') openRef('briefing');
+    else if (a === 'civilizations') openRef('codex');
     else if (a === 'menu') setStep('menu');
   };
 
@@ -94,8 +106,7 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
           </div>
         </main>
         <footer className="bottomline"><span>PREMIUM CLASSIC / RELEASE 1</span><span>V1 REVIEW EDITION · PRIVATE REVIEW BUILD</span></footer>
-        {briefing && <Briefing onClose={closeBriefing} sunFury={sunFury} derelicts={derelicts} />}
-        {civs && <Codex onClose={() => setCivs(false)} />}
+        <Reference model={refModel} assets={referenceAsset} onClose={closeRef} />
         <ReviewFooter />
       </div>
     );
@@ -208,8 +219,7 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
           <button className="cta lo-btn" data-tone="primary" onClick={begin}>Begin the Rally →</button>
         </div>
       </main>
-      {briefing && <Briefing onClose={closeBriefing} sunFury={sunFury} derelicts={derelicts} />}
-      {civs && <Codex onClose={() => setCivs(false)} />}
+      <Reference model={refModel} assets={referenceAsset} onClose={closeRef} />
       <ReviewFooter />
     </div>
   );

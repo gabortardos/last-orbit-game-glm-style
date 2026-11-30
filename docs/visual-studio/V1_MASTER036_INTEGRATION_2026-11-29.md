@@ -137,4 +137,22 @@ Each stage: port → tests + typecheck ×3 + build → desktop/mobile screenshot
 
 **Tests:** new SSR pin in `v1render.test.tsx` — sealed snapshot (purged hands + public `handSizes`) asserts the standings render 4/2/3/1 (not zeros) and the "4 cards" metric; group/own perspectives stay Victory with the homeworld backdrop; a known non-winner gets `lo-victory vr-defeat`, the Defeat copy, the tow line and the neutral plate, with the champion identity still the winner. **Battery:** typecheck ×3 · **146/146 unit** (was 145) · build green · **12/12 e2e** · sim 16,500 (balance report byte-unchanged).
 
+## 11. Stage 6 — Lobby 31 actual port (append; same owner authorization, 2026-11-30)
+
+**Scope:** the registered Stage 6 — the online pre-game surfaces (form / lobby / spectating / lost / waiting-for-snapshot) move onto the approved Lobby 31 presentation family. Presentation only; the QA-V-072 blank-join boundary, requestKey-style locks, D-043's no-online-seed rule and the real roster status are logic that already existed and stay pinned (boundary test unchanged).
+
+**Verification first:** repo `visual/lobby.css` (`1cfd2d2f…26b`) **byte-identical** to the ZIP's `production/lobby.css` member — and to the `qa/task27/corrections` copy, resolving the "036-corrected" note as production-identical. Authority read (not shipped): `docs/parents/031/lobby-contract.json` (`c0ac5c85…6de310`) + the `production/lobby.js` reference (`72d1ce91…5e644e0f`). lobby.css has been in the cascade since Stage 1 (`v1-master.css:18`); this stage activates its classes. No new master bytes (import-log unchanged).
+
+**Mounted (contract model → exported pure components in `OnlineApp.tsx`):** `lb-shell` / `lb-back`+`lb-bg` (approved menu art LO-UI-MENU-BG-002) / `lb-frame` / `lb-head` with `lb-brand` (Brand11 horizontal lockup) + `lb-nav` (sound + leave) / `lb-heading` kicker+h1 / `lb-grid` with `lb-panel`s. Form = identity fields (`lo-field`) + `lb-tabs` host/join via `aria-pressed` + `lb-fields` counts + `lb-fleet` per-seat selects + `lb-fleet-detail` with `lb-portrait` (Setup's canon `FACTION_POWER` blurbs) + `lb-form-actions`. Lobby = `lb-code` strip (code precedes the roster, per the CSS DOM-order contract) + `lb-seat` roster (`lb-avatar` faction avatars or `lb-neutral` glyph; `lb-status[data-status=connected|offline|bot|open]`) + host `data-tone=primary` start / non-host waiting panel. Spectating, lost and waiting-for-snapshot share the shell; `lb-error` throughout.
+
+**Contract behaviors tightened in the port:**
+- **Copy reports the ACTUAL clipboard result** (contract callback semantics): writeText success → "Copied ✓"; rejection (insecure context / denied permission) → "Copy failed — select it manually". The old fire-and-forget copy could report nothing.
+- **Start is locked while pending** (requestKey rule): the host start button disables with "Beginning the rally…" until `started` arrives (welcome/seats/started handlers release it; `reject` rotates it; exit resets). The old button could be double-fired.
+- **Device settings:** a sound toggle (`aria-pressed` muted, same `startAudio/toggleMuted` as the table header) now sits in `lb-nav` on every pre-game screen — the contract's `preferences.muted` slot.
+- **Already conforming, now pinned:** blank join guarded in UI **and** GAME (`net.ts` throws before room resolution; QA-V-072 boundary test unchanged); no seed and no module selector online (D-043) — pinned by `/seed/i` + "module" absence on the form; real roster status only, no fake live status, no ready vote, no post-creation fleet editing.
+
+**Recorded, not repaired:** the reconnect scrim keeps the established M3 opaque presentation (`lb-scrim` reserved for the settings screen when motion/scenic preferences land in Stage 8); the contract's `waiting` screen is represented by the lobby's non-host state (recorded); the full Derelict spectator view remains docs/17 scope; the 🌐/🤖/🏠/🎫 literals on these surfaces join the Stage 9 QA-V-074 sweep inventory.
+
+**Tests:** 6 new SSR pins (`v1render.test.tsx`) — host form (shell/brand/tabs/fleet/actions + seed/module absence), join form (pressed tab, code field, blank-guard note, no fleet editor), host lobby (code strip, all four `data-status` states, idle start unlocked vs pending "Beginning the rally…" + `disabled`), non-host lobby (waiting note, no host controls, copy-failure reporting), spectating shell, lost busy/idle lock. **Battery:** typecheck ×3 · **152/152 unit** (was 146) · build green · **12/12 e2e** · sim 16,500 (balance report byte-unchanged).
+
 

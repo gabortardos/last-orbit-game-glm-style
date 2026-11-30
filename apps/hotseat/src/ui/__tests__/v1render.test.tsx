@@ -128,3 +128,91 @@ describe('V1 deck (approved design port)', () => {
     }
   });
 });
+
+// ---- Master036 Stage 6 — Lobby 31: the online pre-game surfaces on the lb-* family ----
+
+import { OnlineForm, OnlineLobby, OnlineSpectating, OnlineLost } from '../../online/OnlineApp';
+import type { SeatInfo } from '../../online/types';
+
+const ROSTER: SeatInfo[] = [
+  { seat: 0, kind: 'human', connected: true, name: 'Amara', faction: 'kitbash' },
+  { seat: 1, kind: 'human', connected: false, name: 'Bram', faction: null },
+  { seat: 2, kind: 'bot', connected: true, name: 'Vesper', faction: 'ringwall' },
+  { seat: 3, kind: 'open', connected: false, name: '', faction: null },
+];
+
+const formProps = (hosting: boolean) => ({
+  name: 'Amara', onName: noop,
+  endpoint: 'ws://localhost:2567', onEndpoint: noop,
+  hosting, onHosting: noop,
+  joinCode: hosting ? '' : 'ABC123', onJoinCode: noop,
+  playerCount: 4, humanSeats: 4, onPlayerCount: noop, onHumanSeats: noop,
+  factions: [null, null, null, null] as (FactionId | null)[], onFaction: noop,
+  busy: false, error: null,
+  onConnect: noop, onExit: noop,
+  muted: false, onSound: noop,
+});
+
+describe('Master036 Stage 6 — Lobby 31 (online pre-game on the lb-* family)', () => {
+  it('form (host): approved shell, brand art, explicit host/join tabs, fleet editor — and no seed or module selector', () => {
+    const html = renderToString(<OnlineForm {...formProps(true)} />);
+    for (const s of ['lb-shell', 'lb-back', 'LO-UI-MENU-BG-002.webp', 'lb-brand', 'LO-BRAND-11-LOCKUP-HORIZONTAL-LIGHT.svg', 'lb-heading', 'lb-kicker', 'lb-grid', 'lb-panel', 'lb-field', 'lb-tabs', 'aria-pressed="true"', 'Host a table', 'lb-fleet', 'lb-form-actions', 'Open the table', 'lo-btn']) {
+      expect(html).toContain(s);
+    }
+    expect(html).not.toMatch(/seed/i); // D-043: the server owns the galaxy seed — never shown online
+    expect(html).not.toContain('module'); // no online module selector either
+  });
+
+  it('form (join): join tab pressed, room code field, blank-guard note, no fleet editor', () => {
+    const html = renderToString(<OnlineForm {...formProps(false)} />);
+    expect(html).toContain('aria-pressed="true"'); // exactly one tab pressed
+    expect(html).toContain('Join with a code');
+    expect(html).toContain('lo-code');
+    expect(html).toContain('a blank code is refused');
+    expect(html).not.toContain('lb-fleet');
+  });
+
+  it('lobby (host): room code strip, real roster statuses, start locked while pending', () => {
+    const idle = renderToString(
+      <OnlineLobby roomId="K7Q2" seats={ROSTER} mySeat={0} error={null} starting={false}
+        copyState="idle" onCopy={noop} onStart={noop} onLeave={noop} muted={false} onSound={noop} />,
+    );
+    for (const s of ['lb-code', 'K7Q2', 'Copy code', 'lb-seat', 'data-status="connected"', 'data-status="offline"', 'data-status="bot"', 'data-status="open"', 'Host controls', 'Begin the Rally — empty seats become AI', 'LO-CAPT-EARTH-AVATAR-V1.webp', 'Earth', 'Saturn']) {
+      expect(idle).toContain(s);
+    }
+    expect(idle).not.toContain('disabled'); // idle start is unlocked
+    const pending = renderToString(
+      <OnlineLobby roomId="K7Q2" seats={ROSTER} mySeat={0} error={null} starting={true}
+        copyState="idle" onCopy={noop} onStart={noop} onLeave={noop} muted={false} onSound={noop} />,
+    );
+    expect(pending).toContain('Beginning the rally…');
+    expect(pending).toContain('disabled'); // requestKey rule: locked until completion/rejection
+  });
+
+  it('lobby (non-host): waiting note, no host controls; copy failure reports the actual result', () => {
+    const html = renderToString(
+      <OnlineLobby roomId="K7Q2" seats={ROSTER} mySeat={null} error={null} starting={false}
+        copyState="fail" onCopy={noop} onStart={noop} onLeave={noop} muted={false} onSound={noop} />,
+    );
+    expect(html).toContain('Waiting for the host to begin');
+    expect(html).not.toContain('Begin the Rally');
+    expect(html).toContain('Copy failed — select it manually'); // GAME reports the actual clipboard result
+  });
+
+  it('spectating: roster-only shell with the Derelict-UX note', () => {
+    const html = renderToString(<OnlineSpectating seats={ROSTER} onLeave={noop} muted={false} onSound={noop} />);
+    for (const s of ['lb-shell', 'Spectating', 'Derelict UX', 'lb-seat']) {
+      expect(html).toContain(s);
+    }
+  });
+
+  it('lost: reconnect offer (busy-locked) + menu exit on the approved shell', () => {
+    const idle = renderToString(<OnlineLost busy={false} error={null} onRejoin={noop} onExit={noop} muted={false} onSound={noop} />);
+    expect(idle).toContain('Reconnect to my seat');
+    expect(idle).toContain('Back to the menu');
+    const busy = renderToString(<OnlineLost busy={true} error="server unreachable" onRejoin={noop} onExit={noop} muted={false} onSound={noop} />);
+    expect(busy).toContain('Reconnecting…');
+    expect(busy).toContain('disabled');
+    expect(busy).toContain('lb-error');
+  });
+});

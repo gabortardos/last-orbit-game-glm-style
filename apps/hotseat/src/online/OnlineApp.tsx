@@ -10,13 +10,14 @@
  * windows show "answering on their screen". Spectators (seat null) get a
  * roster-only screen — the full Derelict spectator view is the next P4 step.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { matchReport } from '@last-orbit/game-core';
 import type { CardKind, Command, FactionId } from '@last-orbit/game-core';
 import GameView from '../ui/GameView';
 import { DrawReveal } from '../ui/Overlays';
-import { FACTION_LABEL } from '../ui/factions';
-import { LOG_SFX, sfx } from '../audio';
+import { FACTION_LABEL, FACTION_POWER } from '../ui/factions';
+import { CAPTAIN_AVATAR, CAPTAIN_PORTRAIT } from '../ui/visualAssets';
+import { LOG_SFX, isMuted, sfx, startAudio, toggleMuted } from '../audio';
 import { OnlineConn, describeNetError, initialEndpointFrom } from './net';
 import type { SeatInfo, SeatViewMsg } from './types';
 import HelpTip from '../ui/Help'; // Master036 Stage 4: Help 28 dedicated field descriptions
@@ -24,7 +25,267 @@ import { ENDPOINT_HELP } from '../ui/helpTexts';
 
 const DEFAULT_ENDPOINT = 'ws://localhost:2567';
 
+/**
+ * Master036 Stage 6 — Lobby 31 (integration doc §11): the online pre-game surfaces
+ * (form / lobby / spectating / lost / waiting) move onto the approved `lb-*`
+ * presentation family (production/lobby.css, byte-identical to Master036; imported
+ * since Stage 1). Presentation only — the QA-V-072 blank-join boundary, requestKey-
+ * style locks, D-043's no-online-seed rule and the real roster status are logic that
+ * predates this stage and stay pinned. Shared Controls 14 (`lo-btn`/`lo-field`) and
+ * approved brand/menu art (import-log #2/#3), per the contract's art rule.
+ */
+const MENU_BG = '/visual/LO-UI-MENU-BG-002.webp';
+const BRAND_LOCKUP = '/visual/LO-BRAND-11-LOCKUP-HORIZONTAL-LIGHT.svg';
+
 type Screen = 'form' | 'lobby' | 'game' | 'spectating' | 'lost';
+
+// ---- Lobby 31 presentation (exported pure components → SSR-pinnable) ----------
+
+/** Approved lobby shell: menu backdrop, brand lockup, heading; `nav` sits top-right. */
+export function OnlineShell({ kicker, title, note, nav, children }: {
+  kicker: string; title: string; note?: string;
+  nav?: React.ReactNode; children: React.ReactNode;
+}) {
+  return (
+    <div className="lb-shell">
+      <div className="lb-back"><img className="lb-bg" src={MENU_BG} alt="" /></div>
+      <div className="lb-frame">
+        <div className="lb-head">
+          <img className="lb-brand" src={BRAND_LOCKUP} alt="Last Orbit" />
+          {nav && <div className="lb-nav">{nav}</div>}
+        </div>
+        <div className="lb-heading">
+          <div className="lb-kicker">{kicker}</div>
+          <h1>{title}</h1>
+          {note && <p className="lb-muted">{note}</p>}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const SoundBtn = ({ muted, onSound }: { muted: boolean; onSound: () => void }) => (
+  <button className="lo-btn" aria-pressed={muted} onClick={onSound}>{muted ? 'Sound on' : 'Sound off'}</button>
+);
+
+/** One roster seat: avatar (or neutral glyph), name + seat line, real status chip. */
+function LobbySeat({ s, mySeat }: { s: SeatInfo; mySeat: number | null }) {
+  return (
+    <div className="lb-seat">
+      {s.faction
+        ? <img className="lb-avatar" src={CAPTAIN_AVATAR[s.faction]} alt="" />
+        : <div className="lb-avatar lb-neutral" aria-hidden="true">{s.kind === 'bot' ? 'AI' : s.kind === 'open' ? '—' : '☀'}</div>}
+      <div className="lb-seat-name">
+        <strong>{s.kind === 'open' ? '— open —' : s.name}{s.seat === mySeat ? ' (you)' : ''}</strong>
+        <span className="lb-muted">Seat {s.seat + 1}{s.faction ? ` · ${FACTION_POWER[s.faction].planet}` : ''}</span>
+      </div>
+      <span className="lb-status" data-status={s.kind === 'human' ? (s.connected ? 'connected' : 'offline') : s.kind}>
+        {s.kind === 'human' ? (s.connected ? '🌐 connected' : 'offline') : s.kind === 'bot' ? '🤖 AI' : 'open'}
+      </span>
+    </div>
+  );
+}
+
+function SeatList({ seats, mySeat }: { seats: SeatInfo[]; mySeat: number | null }) {
+  return (
+    <div className="lb-panel">
+      <h2>Seats</h2>
+      {seats.map((s) => <LobbySeat key={s.seat} s={s} mySeat={mySeat} />)}
+    </div>
+  );
+}
+
+/** Stage 6 form: host vs join explicit (aria-pressed tabs), no seed/module selector. */
+export function OnlineForm(p: {
+  name: string; onName: (v: string) => void;
+  endpoint: string; onEndpoint: (v: string) => void;
+  hosting: boolean; onHosting: (v: boolean) => void;
+  joinCode: string; onJoinCode: (v: string) => void;
+  playerCount: number; humanSeats: number;
+  onPlayerCount: (n: number) => void; onHumanSeats: (n: number) => void;
+  factions: (FactionId | null)[]; onFaction: (i: number, f: FactionId | null) => void;
+  busy: boolean; error: string | null;
+  onConnect: () => void; onExit: () => void;
+  muted: boolean; onSound: () => void;
+}) {
+  const firstFaction = p.factions.find((f) => f !== null) ?? null;
+  return (
+    <OnlineShell
+      kicker="Multiplayer — one screen per captain"
+      title="Online rally"
+      note="Live match on the authoritative server: room codes, server bots fill empty seats. Local modes (pass-and-play, solo vs AI) stay on this device."
+      nav={<SoundBtn muted={p.muted} onSound={p.onSound} />}
+    >
+      <div className="lb-grid">
+        <div className="lb-panel">
+          <h2>Captain</h2>
+          <div className="lb-field">
+            <label className="lb-label" htmlFor="lo-name">Captain name</label>
+            <input id="lo-name" className="lo-field" value={p.name} placeholder="Captain" maxLength={20}
+              onChange={(e) => p.onName(e.target.value)} />
+          </div>
+          <div className="lb-field">
+            <label className="lb-label" htmlFor="lo-server">Server</label>
+            <input id="lo-server" className="lo-field" value={p.endpoint} onChange={(e) => p.onEndpoint(e.target.value)} />
+            <HelpTip title={ENDPOINT_HELP.title} body={ENDPOINT_HELP.body} label={`About ${ENDPOINT_HELP.title}`} />
+            <span className="lb-muted">The server must be running: <b>npm run dev:server</b> (ws://localhost:2567).</span>
+          </div>
+          <div className="lb-tabs" role="group" aria-label="Host or join">
+            <button className="lo-btn" aria-pressed={p.hosting} onClick={() => p.onHosting(true)}>🏠 Host a table</button>
+            <button className="lo-btn" aria-pressed={!p.hosting} onClick={() => p.onHosting(false)}>🎫 Join with a code</button>
+          </div>
+          {!p.hosting && (
+            <div className="lb-field">
+              <label className="lb-label" htmlFor="lo-code">Room code</label>
+              <input id="lo-code" className="lo-field" value={p.joinCode} placeholder="from the host"
+                onChange={(e) => p.onJoinCode(e.target.value)} />
+              <span className="lb-muted">Joining is explicit — a blank code is refused, never turned into a new table.</span>
+            </div>
+          )}
+        </div>
+
+        {p.hosting ? (
+          <div className="lb-panel">
+            <h2>Table setup</h2>
+            <div className="lb-fields">
+              <div className="lb-field">
+                <label className="lb-label" htmlFor="lo-players">Captains</label>
+                <select id="lo-players" className="lo-field" value={p.playerCount}
+                  onChange={(e) => { const n = Number(e.target.value); p.onPlayerCount(n); p.onHumanSeats(n); }}>
+                  {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+              <div className="lb-field">
+                <label className="lb-label" htmlFor="lo-humans">Human seats</label>
+                <select id="lo-humans" className="lo-field" value={p.humanSeats} onChange={(e) => p.onHumanSeats(Number(e.target.value))}>
+                  {Array.from({ length: p.playerCount }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+            </div>
+            <p className="lb-muted">Seats nobody holds at start fly as server-side AI captains — pick 1 for solo-vs-bots online.</p>
+            <div className="lb-fleet">
+              {Array.from({ length: p.playerCount }, (_, i) => i).map((i) => (
+                <Fragment key={i}>
+                  <label className="lb-label" htmlFor={`lo-fleet-${i}`}>Seat {i + 1}</label>
+                  <select id={`lo-fleet-${i}`} className="lo-field" value={p.factions[i] ?? ''}
+                    onChange={(e) => p.onFaction(i, (e.target.value || null) as FactionId | null)}>
+                    <option value="">classic</option>
+                    {Object.entries(FACTION_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </Fragment>
+              ))}
+            </div>
+            {firstFaction && (
+              <div className="lb-fleet-detail">
+                <img className="lb-portrait" src={CAPTAIN_PORTRAIT[firstFaction]} alt={FACTION_POWER[firstFaction].planet} />
+                <div>
+                  <h3>{FACTION_POWER[firstFaction].planet} — {FACTION_POWER[firstFaction].name}</h3>
+                  <p className="lb-muted">{FACTION_POWER[firstFaction].blurb}</p>
+                  <p className="lb-muted">Fleet powers are opt-in, once per match, spent publicly (AI captains fly these too).</p>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="lb-panel">
+            <h2>Joining</h2>
+            <p className="lb-muted">Ask the host for their room code, switch to “Join with a code”, and you drop straight into their lobby. Late joiners after the rally begins can only watch.</p>
+          </div>
+        )}
+
+        <div className="lb-form-actions">
+          <button className="lo-btn" data-tone="primary" disabled={p.busy} onClick={p.onConnect}>
+            {p.busy ? 'Connecting…' : p.hosting ? 'Open the table' : 'Join the table'}
+          </button>
+          <button className="lo-btn" onClick={p.onExit}>← Back to local modes</button>
+        </div>
+        {p.error && <div className="lb-error">{p.error}</div>}
+      </div>
+    </OnlineShell>
+  );
+}
+
+/** Stage 6 lobby: room code (actual clipboard result), real roster, host-only start. */
+export function OnlineLobby(p: {
+  roomId: string; seats: SeatInfo[]; mySeat: number | null;
+  error: string | null; starting: boolean;
+  copyState: 'idle' | 'ok' | 'fail'; onCopy: () => void;
+  onStart: () => void; onLeave: () => void;
+  muted: boolean; onSound: () => void;
+}) {
+  const isHost = p.mySeat === 0;
+  return (
+    <OnlineShell
+      kicker="Waiting room"
+      title="Table lobby"
+      nav={<><SoundBtn muted={p.muted} onSound={p.onSound} /><button className="lo-btn" onClick={p.onLeave}>Leave the table</button></>}
+    >
+      <div className="lb-grid">
+        <div className="lb-code">
+          <div className="lb-kicker">Room code — share it with your captains</div>
+          <strong>{p.roomId}</strong>
+          <button className="lo-btn" onClick={p.onCopy}>
+            {p.copyState === 'ok' ? 'Copied ✓' : p.copyState === 'fail' ? 'Copy failed — select it manually' : 'Copy code'}
+          </button>
+        </div>
+        <SeatList seats={p.seats} mySeat={p.mySeat} />
+        <div className="lb-panel">
+          {isHost ? (
+            <>
+              <h2>Host controls</h2>
+              <button className="lo-btn" data-tone="primary" disabled={p.starting} onClick={p.onStart}>
+                {p.starting ? 'Beginning the rally…' : 'Begin the Rally — empty seats become AI'}
+              </button>
+              <p className="lb-muted">You are the host (seat 1). Once started, late joiners can only watch.</p>
+            </>
+          ) : (
+            <>
+              <h2>Waiting</h2>
+              <p className="lb-muted">Waiting for the host to begin…{p.mySeat === null ? ' Table is full — you would join as a spectator.' : ''}</p>
+            </>
+          )}
+          {p.error && <div className="lb-error">{p.error}</div>}
+        </div>
+      </div>
+    </OnlineShell>
+  );
+}
+
+export function OnlineSpectating(p: { seats: SeatInfo[]; onLeave: () => void; muted: boolean; onSound: () => void }) {
+  return (
+    <OnlineShell
+      kicker="Live match — no seat"
+      title="Spectating"
+      note="You joined a live match without a seat — the full spectator view (Derelict UX) is the next online step (docs/17)."
+      nav={<><SoundBtn muted={p.muted} onSound={p.onSound} /><button className="lo-btn" onClick={p.onLeave}>Leave</button></>}
+    >
+      <SeatList seats={p.seats} mySeat={null} />
+    </OnlineShell>
+  );
+}
+
+export function OnlineLost(p: {
+  busy: boolean; error: string | null;
+  onRejoin: () => void; onExit: () => void; muted: boolean; onSound: () => void;
+}) {
+  return (
+    <OnlineShell
+      kicker="Signal interrupted"
+      title="Connection lost"
+      nav={<SoundBtn muted={p.muted} onSound={p.onSound} />}
+    >
+      <div className="lb-panel">
+        <p className="lb-muted">The server holds your seat for 30 s, then flies it on autopilot — the match goes on without stalling.</p>
+        <button className="lo-btn" data-tone="primary" disabled={p.busy} onClick={p.onRejoin}>
+          {p.busy ? 'Reconnecting…' : 'Reconnect to my seat'}
+        </button>
+        <button className="lo-btn" onClick={p.onExit}>Back to the menu</button>
+        {p.error && <div className="lb-error">{p.error}</div>}
+      </div>
+    </OnlineShell>
+  );
+}
 
 export default function OnlineApp({ onExit }: { onExit: () => void }) {
   const connRef = useRef<OnlineConn | null>(null);
@@ -62,6 +323,10 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
   // M3 hardening: auto-reconnect state — 'live' | 'reconnecting' (overlay while retrying)
   const [net, setNet] = useState<'live' | 'reconnecting'>('live');
   const autoReconnecting = useRef(false); // one retry loop at a time (onLeave can refire)
+  // Lobby 31: device sound setting, actual clipboard result, start pending lock
+  const [muted, setMuted] = useState(isMuted());
+  const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [starting, setStarting] = useState(false);
   screenRef.current = screen;
 
   const pushNotice = (s: string) => setNotices((ns) => [...ns.slice(-2), s]);
@@ -107,13 +372,14 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
       const seat = m.seat >= 0 ? m.seat : null;
       mySeatRef.current = seat;
       setMySeat(seat);
-      if (m.started) setScreen(seat === null ? 'spectating' : 'game');
+      if (m.started) { setStarting(false); setScreen(seat === null ? 'spectating' : 'game'); }
     };
     conn.handlers.seats = (m) => {
       setSeats(m.seats);
+      if (m.started) setStarting(false); // start completed — release the pending lock
       if (m.started && mySeatRef.current === null && screenRef.current !== 'form') setScreen('spectating');
     };
-    conn.handlers.started = () => setScreen(mySeatRef.current === null ? 'spectating' : 'game');
+    conn.handlers.started = () => { setStarting(false); setScreen(mySeatRef.current === null ? 'spectating' : 'game'); };
     conn.handlers.state = (v) => {
       viewRef.current = v;
       setView(v);
@@ -133,7 +399,7 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
         }
       }
     };
-    conn.handlers.reject = (m) => setError(m.error);
+    conn.handlers.reject = (m) => { setError(m.error); setStarting(false); }; // definitive rejection rotates the lock
     conn.handlers.autopilot = (m) => {
       const nm = viewRef.current?.players[m.seat]?.name ?? `Seat ${m.seat + 1}`;
       pushNotice(`⏱ ${nm}: server autopilot (${m.command})`);
@@ -207,7 +473,32 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
     setReveal(null);
     setError(null);
     setNotices([]);
+    setCopied('idle');
+    setStarting(false);
   };
+
+  /** Lobby 31: the copy button reports the ACTUAL clipboard result, never a fake success. */
+  const copyRoom = async () => {
+    try {
+      await navigator.clipboard.writeText(roomId ?? '');
+      setCopied('ok');
+    } catch {
+      setCopied('fail'); // insecure context or denied permission — say so
+    }
+  };
+
+  /** Host start — locked while pending (requestKey rule: stable until completion/rejection). */
+  const start = () => {
+    if (starting || !connRef.current) return;
+    setStarting(true);
+    try {
+      connRef.current.startMatch(); // completion/rejection releases via handlers
+    } catch {
+      setStarting(false);
+    }
+  };
+
+  const onSound = () => { startAudio(); setMuted(toggleMuted()); };
 
   /** Connection dropped: try the seat-restoring reconnect first (30 s window). */
   const rejoin = async () => {
@@ -247,162 +538,74 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
 
   if (screen === 'form') {
     return (
-      <div className="setup">
-        <h1>☀️ Last Orbit — 🌐 Online</h1>
-        <p className="tagline">Live match on the authoritative server: one screen per captain, room codes, server bots fill empty seats.</p>
-
-        <label className="row">
-          Captain name:
-          <input className="name" value={name} placeholder="Captain" maxLength={20} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="row">
-          Server:
-          <input className="name" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
-          {/* Help 28 (Stage 4): dedicated field description replaces the native title */}
-          <HelpTip title={ENDPOINT_HELP.title} body={ENDPOINT_HELP.body} label={`About ${ENDPOINT_HELP.title}`} />
-        </label>
-
-        <div className="row">
-          <button className={`mini ${hosting ? 'on' : ''}`} onClick={() => setHosting(true)}>🏠 Host a table</button>
-          <button className={`mini ${!hosting ? 'on' : ''}`} onClick={() => setHosting(false)}>🎫 Join with a code</button>
-        </div>
-
-        {hosting ? (
-          <>
-            <label className="row">
-              Captains:
-              <select value={playerCount} onChange={(e) => { const n = Number(e.target.value); setPlayerCount(n); setHumanSeats(n); }}>
-                {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            <label className="row">
-              Human seats:
-              <select value={humanSeats} onChange={(e) => setHumanSeats(Number(e.target.value))}>
-                {Array.from({ length: playerCount }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            <p className="hint">Seats nobody holds at start fly as server-side AI captains — pick 1 for solo-vs-bots online.</p>
-            <div className="fleetrow">
-              <span className="flabel">Fleets (optional — classic seats play the tested vanilla game; seat 1 is you):</span>
-              {Array.from({ length: playerCount }, (_, i) => i).map((i) => (
-                <label key={i} className="fleetpick">
-                  <select
-                    value={factions[i] ?? ''}
-                    onChange={(e) => setFactions((fs) => fs.map((f, j) => (j === i ? ((e.target.value || null) as FactionId | null) : f)))}
-                  >
-                    <option value="">Seat {i + 1} — classic</option>
-                    {Object.entries(FACTION_LABEL).map(([id, label]) => (
-                      <option key={id} value={id}>{label}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-              <div className="fleetnote">
-                <span>Faction powers — all opt-in, once per match, spent publicly (AI captains fly these too):</span>
-                <span>☿ Flare Skip — when attacked, redirect it for free (payload still grows)</span>
-                <span>♀ Court Favor — when requisitioned, flip it: they gift you instead</span>
-                <span>♂ Salvage Run — take any discard card for free on your turn (📡-able)</span>
-                <span>♃ Storm Shout — when you draw a storm, another captain jettisons instead</span>
-                <span>🌍 Kit Bash — play one ❄️/🛠️ as a full pair: siphon (📡-able, ↪️-able)</span>
-                <span>♄ Ringwall — a theft of their cards fizzles (⚡/🧲 vandalism still bites)</span>
-                <span>♅ Axial Tilt — an attack aimed at them slides to someone else, un-grown</span>
-                <span>♆ Deep Sight — a free private peek at the top 3 cards of the deck</span>
-              </div>
-            </div>
-          </>
-        ) : (
-          <label className="row">
-            Room code:
-            <input className="name" value={joinCode} placeholder="from the host" onChange={(e) => setJoinCode(e.target.value)} />
-          </label>
-        )}
-
-        <button className="primary big" disabled={busy} onClick={() => void connect()}>
-          {busy ? 'Connecting…' : hosting ? 'Open the table' : 'Join the table'}
-        </button>
-        {error && <div className="error">{error}</div>}
-        <button className="ghost" onClick={onExit}>← Back to local modes</button>
-        <p className="hint">The server must be running: <b>npm run dev:server</b> (ws://localhost:2567). Local modes (pass-and-play, solo vs AI) stay on this device.</p>
-      </div>
+      <>
+        <OnlineForm
+          name={name} onName={setName}
+          endpoint={endpoint} onEndpoint={setEndpoint}
+          hosting={hosting} onHosting={setHosting}
+          joinCode={joinCode} onJoinCode={setJoinCode}
+          playerCount={playerCount} humanSeats={humanSeats}
+          onPlayerCount={(n) => { setPlayerCount(n); setHumanSeats(n); }}
+          onHumanSeats={setHumanSeats}
+          factions={factions} onFaction={(i, f) => setFactions((fs) => fs.map((old, j) => (j === i ? f : old)))}
+          busy={busy} error={error}
+          onConnect={() => void connect()} onExit={onExit}
+          muted={muted} onSound={onSound}
+        />
+        {reconnectOverlay}
+      </>
     );
   }
 
   if (screen === 'lobby') {
-    const isHost = mySeat === 0;
     return (
-      <div className="setup">
-        <h1>🌐 Table lobby</h1>
-        <div className="row">
-          <span className="hint">Room code — share it with your captains:</span>
-          <b className="roomcode">{roomId}</b>
-          <button className="ghost" onClick={() => void navigator.clipboard?.writeText(roomId ?? '')}>copy</button>
-        </div>
-        <div className="sect">Seats</div>
-        {seats.map((s) => (
-          <div key={s.seat} className="seatrow">
-            <span className="seatno">Seat {s.seat + 1}</span>
-            <span className="pname">{s.kind === 'open' ? '— open —' : s.name}{s.seat === mySeat ? ' (you)' : ''}</span>
-            <span className="chip">{s.kind === 'human' ? (s.connected ? '🌐 connected' : 'offline') : s.kind === 'bot' ? '🤖 AI' : 'open'}</span>
-            {s.faction && (<span className="chip">{FACTION_LABEL[s.faction].split('·')[0].trim()}</span>)}
-          </div>
-        ))}
-        {isHost ? (
-          <>
-            <button className="primary big" onClick={() => connRef.current?.startMatch()}>
-              Begin the Rally — empty seats become AI
-            </button>
-            <p className="hint">You are the host (seat 1). Once started, late joiners can only watch.</p>
-          </>
-        ) : (
-          <p className="hint">Waiting for the host to begin…{mySeat === null ? ' Table is full — you would join as a spectator.' : ''}</p>
-        )}
-        {error && <div className="error">{error}</div>}
-        <button className="ghost" onClick={exitToMenu}>Leave the table</button>
+      <>
+        <OnlineLobby
+          roomId={roomId ?? ''} seats={seats} mySeat={mySeat}
+          error={error} starting={starting}
+          copyState={copied} onCopy={() => void copyRoom()}
+          onStart={start} onLeave={exitToMenu}
+          muted={muted} onSound={onSound}
+        />
         {reconnectOverlay}
-      </div>
+      </>
     );
   }
 
   if (screen === 'spectating') {
     return (
-      <div className="setup">
-        <h1>🌐 Spectating</h1>
-        <p className="hint">You joined a live match without a seat — the full spectator view (Derelict UX) is the next online step (docs/17).</p>
-        <div className="sect">Seats</div>
-        {seats.map((s) => (
-          <div key={s.seat} className="seatrow">
-            <span className="seatno">Seat {s.seat + 1}</span>
-            <span className="pname">{s.kind === 'open' ? '— open —' : s.name}</span>
-            <span className="chip">{s.kind === 'human' ? (s.connected ? '🌐 connected' : 'offline') : s.kind === 'bot' ? '🤖 AI' : 'open'}</span>
-            {s.faction && (<span className="chip">{FACTION_LABEL[s.faction].split('·')[0].trim()}</span>)}
-          </div>
-        ))}
-        <button className="ghost" onClick={exitToMenu}>Leave</button>
+      <>
+        <OnlineSpectating seats={seats} onLeave={exitToMenu} muted={muted} onSound={onSound} />
         {reconnectOverlay}
-      </div>
+      </>
     );
   }
 
   if (screen === 'lost') {
     return (
-      <div className="setup">
-        <h1>📡 Connection lost</h1>
-        <p className="hint">The server holds your seat for 30 s, then flies it on autopilot — the match goes on without stalling.</p>
-        <button className="primary big" disabled={busy} onClick={() => void rejoin()}>{busy ? 'Reconnecting…' : 'Reconnect to my seat'}</button>
-        {error && <div className="error">{error}</div>}
-        <button className="ghost" onClick={exitToMenu}>Back to the menu</button>
-      </div>
+      <>
+        <OnlineLost
+          busy={busy} error={error}
+          onRejoin={() => void rejoin()} onExit={exitToMenu}
+          muted={muted} onSound={onSound}
+        />
+        {reconnectOverlay}
+      </>
     );
   }
 
-  // screen === 'game'
+  // screen === 'game', first snapshot not arrived yet
   if (!view || mySeat === null) {
     return (
-      <div className="setup">
-        <h1>🌐 Online</h1>
-        <p className="hint">Waiting for the first snapshot…</p>
-        <button className="ghost" onClick={exitToMenu}>Leave</button>
-      </div>
+      <>
+        <OnlineShell kicker="Joining" title="Online">
+          <div className="lb-panel">
+            <p className="lb-muted">Waiting for the first snapshot…</p>
+            <button className="lo-btn" onClick={exitToMenu}>Leave</button>
+          </div>
+        </OnlineShell>
+        {reconnectOverlay}
+      </>
     );
   }
 

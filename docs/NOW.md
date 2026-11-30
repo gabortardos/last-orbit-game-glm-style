@@ -1,5 +1,20 @@
 # NOW — Current Status (update every work session; most recent on top; every entry must state the dev-plan step executed and what remains — Gábor's standing request, 2026-10-25)
 
+## Session 30 — MASTER 036 STAGE 6: Lobby 31 — online pre-game moved onto the approved lb-* family, clipboard/start-lock contract behaviors tightened — 2026-11-30 ✅
+
+**Dev plan step executed:** D-051 registered port, Stage 6 of Stages 2–9: Lobby 31 (QA-V-072 presentation half) — OnlineApp form/roster/settings presentation onto the imported lobby.css family. UI-only; engine untouched.
+
+- **Verification first:** repo `visual/lobby.css` (`1cfd2d2f…`) **byte-identical** to the ZIP `production/lobby.css` member (and to the qa/task27 corrections copy — "036-corrected" resolves as production-identical); authority read (not shipped): `docs/parents/031/lobby-contract.json` (`c0ac5c85…`) + `production/lobby.js` reference (`72d1ce91…`). lobby.css live in the cascade since Stage 1 (`v1-master.css:18`); Stage 6 activates its classes. No new master bytes (import-log unchanged).
+- **Mounted:** the five pre-game surfaces (form / lobby / spectating / lost / waiting-for-snapshot) on `lb-*` shells with approved menu art (LO-UI-MENU-BG-002) + Brand11 lockup; form: `lb-tabs` explicit host/join (`aria-pressed`), `lb-fleet` per-seat fleet editor + `lb-fleet-detail` portrait with Setup's canon power blurbs; lobby: `lb-code` strip (code precedes the roster per the CSS DOM-order contract), `lb-seat` roster with real `data-status` chips + faction avatars (`lb-neutral` glyph for classic/bot/open), host `data-tone=primary` start / non-host waiting panel; `lb-error` throughout. Components exported pure for SSR pins.
+- **Contract behaviors tightened:** the copy button now reports the ACTUAL clipboard result ("Copied ✓" / "Copy failed — select it manually" — the old fire-and-forget could report nothing); host start locked while pending ("Beginning the rally…", released by started/welcome/seats handlers, rotated by reject) — the requestKey rule, previously double-fireable; sound toggle (`aria-pressed` muted) in `lb-nav` on every pre-game screen (the contract's `preferences.muted` slot).
+- **Already conforming, pinned:** QA-V-072 blank join guarded in UI and GAME (`net.ts` throws before room resolution — boundary test unchanged); no seed/module selector online (D-043) — pinned by `/seed/i` + "module" absence; real roster status only, no fake live status.
+- **Recorded, not repaired:** reconnect scrim keeps the established M3 opaque presentation (`lb-scrim` reserved for the Stage 8 settings screen); the contract's `waiting` screen = the lobby's non-host state; Derelict spectator view = docs/17; 🌐/🤖/🏠/🎫 literals join the Stage 9 sweep inventory.
+- **Regression pins:** 6 new SSR tests in `v1render.test.tsx` — both form tabs, fleet editor + seed/module absence, lobby code strip + all four roster statuses + start lock idle/pending, non-host waiting + copy-failure reporting, spectating shell, lost busy/idle lock.
+- **Evidence (full battery):** typecheck ×3 · **152/152 unit** (was 146) · build green · **12/12 e2e** · sim 16,500 (balance report byte-unchanged).
+- **AI Nexus:** re-checked at session start — still unavailable (HTTP 404); standing local record unchanged.
+
+**Remaining (stages 7–9 next, same per-stage gate):** Reference 32/canon → Motion 21/Reveal 22/Scene 20 → QA-V-074 pictogram sweep (352 literal / 5 dynamic sites). Owner standing gates unchanged: A01–A24 formal matrix, rights/release certification. VISUAL mailbox: QA-G-029 appended with the Lobby 31 record.
+
 ## Session 27 — QA-V-079 MENU REPAIR: hero scope fixed at source (.v1.hero), Playwright browser regression landed, recovery validated, Stages 2–3 pushed — 2026-11-30 ✅
 
 ## Session 29 — MASTER 036 STAGE 5: Results 30 verify — contract byte-verified, two binding gaps repaired (QA-V-070 display + viewer semantics) — 2026-11-30 ✅

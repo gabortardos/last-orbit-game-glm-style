@@ -50,7 +50,10 @@ test.describe('Help 28 contextual tips (Stage 4)', () => {
     expect(box!.height).toBeGreaterThanOrEqual(40);
 
     await trigger.click();
-    const tip = page.locator('.lo-help-tip');
+    // Hardened (Stage 9): the screen can carry several REGISTERED tips at once
+    // (roster power tip + per-response-option tips) — pin assertions must target
+    // the OPEN popover, not any .lo-help-tip (strict-mode-safe by construction).
+    const tip = page.locator('.lo-help-tip:popover-open');
     await expect(tip).toBeVisible();
     await expect(tip).toContainText('Mercury — Flare Skip');
     await expect(tip).toHaveAttribute('popover', 'manual');

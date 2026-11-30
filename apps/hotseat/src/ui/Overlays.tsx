@@ -5,6 +5,7 @@ import { deckSize, handSize } from '../online/types';
 import type { ClientGame, PendingTimer } from '../online/types';
 import { CAPTAIN_PORTRAIT, CARD_FACE, ENV_BACKGROUND } from './visualAssets';
 import { GLYPH } from './glyphs';
+import Glyph from './Glyph'; // Master036 Stage 9 (QA-V-074): approved pictograms replace emoji literals
 import Hand from './Hand';
 import HelpTip from './Help'; // Master036 Stage 4: Help 28 dedicated tips (QA-V-069 contract)
 import { REACTION_HELP, overrideHelp, redirectHelp } from './helpTexts';
@@ -69,7 +70,7 @@ export function TimerBadge({ game, viewer, hud }: { game: ClientGame; viewer?: n
   const label = mine
     ? t.kind === 'turn' ? 'your move' : 'your call'
     : t.kind === 'turn' ? `${name}'s turn` : `${name} deciding`;
-  if (hud) return <span className={`chip timer ${mine ? 'mine' : ''}`}>⏱ {label} — {left}s</span>;
+  if (hud) return <span className={`chip timer ${mine ? 'mine' : ''}`}><Glyph id="timer" label="" /> {label} — {left}s</span>;
   return mine
     ? (
       <div className="timerline">
@@ -77,7 +78,7 @@ export function TimerBadge({ game, viewer, hud }: { game: ClientGame; viewer?: n
         <span className="hint">{label} — the server flies it for you when the ring runs out</span>
       </div>
     )
-    : <p className="hint dim">⏱ {label} — {left}s.</p>;
+    : <p className="hint dim"><Glyph id="timer" label="" /> {label} — {left}s.</p>;
 }
 
 /** The Grand Solar Rally ending ceremony — the approved results presentation
@@ -149,7 +150,9 @@ export function Ceremony({ game, report, onNewGame, viewer }: { game: ClientGame
             </>
           ) : winner ? (
             <>
-              <h1>🏆 {winner.name} wins</h1>
+              {/* QA-V-074: no leading emoji here — the hero .vr-glyph span above already
+                  carries the approved victory/disabled/derelict pictogram. */}
+              <h1>{winner.name} wins</h1>
               <h2>the Grand Solar Rally!</h2>
               <p>{winner.faction && `${FACTION_POWER[winner.faction].planet} · `}the last flagship still flying.</p>
             </>
@@ -205,7 +208,7 @@ export function Ceremony({ game, report, onNewGame, viewer }: { game: ClientGame
         </div>
         <div className="vr-actions">
           <button type="button" className="lo-btn" data-tone="primary" onClick={onNewGame}>New game</button>
-          <button type="button" className="lo-btn" data-tone="quiet" onClick={download}>⬇︎ Export metrics JSON</button>
+          <button type="button" className="lo-btn" data-tone="quiet" onClick={download}><Glyph id="export" label="" /> Export metrics JSON</button>
         </div>
         <p className="vr-note">The export carries the seed, final hands, deck + discard state and the full flight log.</p>
       </div>
@@ -495,13 +498,13 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
           if (solo && !humans.includes(id)) {
             return (
               <p key={id} className="rx-muted">
-                {p.name} {remote ? '🌐' : '🤖'}{isTarget ? ' 🎯' : ''} — {remote ? 'answering on their screen…' : 'deciding…'}
+                {p.name} <Glyph id={remote ? 'network' : 'bot'} label={remote ? 'Remote captain' : 'AI captain'} />{isTarget && <> <Glyph id="target" label="Current target" /></>} — {remote ? 'answering on their screen…' : 'deciding…'}
               </p>
             );
           }
           if (redirect && isTarget) {
-            const mode = redirect; // 'card' = ↪️ Deflector · 'flare' = ☿ power · 'tilt' = ♅ power
-            const glyph = mode === 'flare' ? '☿' : mode === 'tilt' ? '♅' : '↪️';
+            const mode = redirect; // 'card' = Deflector · 'flare' = Flare Skip power · 'tilt' = Axial Tilt power
+            const glyphId = mode === 'flare' ? 'flareskip' : mode === 'tilt' ? 'axialtilt' : 'deflector'; // QA-V-074: approved pictogram, not the ☿/♅/↪️ literals
             const lead = mode === 'flare'
               ? 'Flare Skip — send it at (free, once per match):'
               : mode === 'tilt'
@@ -510,7 +513,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
             return (
               <article key={id} className="rx-row" data-local="true">
                 <div className="rx-row-head">
-                  <h3>{p.name} {glyph}</h3>
+                  <h3>{p.name} <Glyph id={glyphId} label="" /></h3>
                 </div>
                 <div className="rx-picker">
                   <p className="rx-muted">{lead}</p>
@@ -562,7 +565,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   data-seat={id}
                   onClick={() => setRedirect('card')}
                 >
-                  ↪️ Deflect — pass it on +1
+                  <Glyph id="deflector" label="" /> Deflect — pass it on +1
                 </button>
               )}
               {canDeflectCard && (
@@ -576,7 +579,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   data-seat={id}
                   onClick={() => setRedirect('flare')}
                 >
-                  ☿ Flare Skip — free redirect +1
+                  <Glyph id="flareskip" label="" /> Flare Skip — free redirect +1
                 </button>
               )}
               {canFlare && (
@@ -590,7 +593,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   data-seat={id}
                   onClick={() => dispatch({ type: 'COURT_FAVOR', player: id })}
                 >
-                  ♀ Court Favor — flip the tribute
+                  <Glyph id="courtier" label="" /> Court Favor — flip the tribute
                 </button>
               )}
               {canFavor && (
@@ -604,7 +607,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   data-seat={id}
                   onClick={() => dispatch({ type: 'RING_WALL', player: id })}
                 >
-                  ♄ Ringwall — the rings eat it
+                  <Glyph id="ringwall" label="" /> Ringwall — the rings eat it
                 </button>
               )}
               {canWall && (
@@ -618,7 +621,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   data-seat={id}
                   onClick={() => setRedirect('tilt')}
                 >
-                  ♅ Axial Tilt — refuse it
+                  <Glyph id="axialtilt" label="" /> Axial Tilt — refuse it
                 </button>
               )}
               {canTilt && (
@@ -635,9 +638,9 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                     disabled={p.alive && !hasCard}
                     onClick={() => dispatch({ type: 'OVERRIDE', player: id })}
                   >
-                    {p.alive
-                      ? (cancelled ? '📡 Override — restore it' : '📡 Override — CANCEL it')
-                      : '📡 Final Transmission'}
+                    <Glyph id="network" label="" /> {p.alive
+                      ? (cancelled ? 'Override — restore it' : 'Override — CANCEL it')
+                      : 'Final Transmission'}
                   </button>
                   {/* Help 28 (Stage 4): enabledHelpSeparateFromDisabledAction — the tip carries
                       the state copy, including the exact authorized disabled reason. */}
@@ -699,7 +702,7 @@ function ScanModal({ game, dispatch, viewer }: { game: ClientGame; dispatch: (c:
       <div className="sc-head">
         <div>
           <p className="sc-kicker">{entry.type === 'deep_sight' ? 'Neptune · faction power' : 'Intelligence · card action'}</p>
-          <h1>{entry.type === 'deep_sight' ? '♆ Deep Sight' : '🔭 Deep-Space Scan'}</h1>
+          <h1><Glyph id={entry.type === 'deep_sight' ? 'deepsight' : 'scan'} label="" /> {entry.type === 'deep_sight' ? 'Deep Sight' : 'Deep-Space Scan'}</h1>
           <p>Only {game.players[me].name} should look — the top card first, deck order unchanged.</p>
         </div>
         <div><p className="sc-badge">PRIVATE · READ ONLY</p></div>
@@ -755,7 +758,7 @@ function ReinsertModal({ game, dispatch, viewer }: { game: ClientGame; dispatch:
       <header className="rp-head">
         <div>
           <p className="rp-kicker">Solar hazard · Contained</p>
-          <h1>☀️ Seal &amp; reinsert the Rupture</h1>
+          <h1><Glyph id="rupture" label="" /> Seal &amp; reinsert the Rupture</h1>
           <p>
             {game.players[me].name} survives; one Containment Field was consumed automatically.
             {' '}Others shouldn&apos;t watch this choice.
@@ -836,7 +839,7 @@ function GiveModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c:
       <header className="ov-head">
         <div>
           <p className="ov-kicker">MANDATORY DECISION · PRIVATE</p>
-          <h1>🤝 Emergency Requisition</h1>
+          <h1><Glyph id="requisition" label="" /> Emergency Requisition</h1>
           <p>{soloGiver
             ? <>{taker.name} requisitions your supplies — choose 1 card to hand over. It&apos;s going to {taker.name}.</>
             : <>Pass the device to <b>{giver.name}</b> — they choose 1 card to give to {taker.name}.</>}</p>
@@ -902,7 +905,7 @@ function StormModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c
       <header className="ov-head">
         <div>
           <p className="ov-kicker">MANDATORY DECISION · PRIVATE</p>
-          <h1>☄️ Micrometeoroid Storm{canShout ? ' · ♃ Storm Shout available' : ''}</h1>
+          <h1><Glyph id="storm" label="" /> Micrometeoroid Storm{canShout ? ' · Storm Shout available' : ''}</h1>
           <p>{soloVictim
             ? <>Jettison <b>1 card of your choice</b> — the storm itself is discarded afterwards.</>
             : <>Pass the device to <b>{victim.name}</b> — they jettison 1 card of their choice.</>}</p>
@@ -911,7 +914,7 @@ function StormModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c
       </header>
       {canShout && (
         <section className="ov-shout" aria-label="Storm Shout · Jupiter power">
-          <h2>♃ Storm Shout (once per match)</h2>
+          <h2><Glyph id="stormkin" label="" /> Storm Shout (once per match)</h2>
           <p>Jettison nothing and roar the storm at another captain — they jettison 1 card of their choice instead of you. Cannot be deflected; the shout is public once spent.</p>
           <div className="ov-targets">
             {shoutTargets.map((q) => (
@@ -987,7 +990,7 @@ function SnagModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c:
       <header className="dc-head">
         <div>
           <p className="dc-kicker">MANDATORY DECISION · PRIVATE</p>
-          <h1>🧲 Tractor Snag</h1>
+          <h1><Glyph id="tractor" label="" /> Tractor Snag</h1>
           <p>{soloVictim
             ? <>Cargo bay seized. Choose exactly <b>{count} card{count > 1 ? 's' : ''}</b> to lose{game.pending?.growth ? <> — a ↪️ Deflector tightened the beam: keep {3 - (game.pending.growth ?? 0)}</> : null}.</>
             : <>Pass the device to <b>{victim.name}</b> — they discard {count} card{count > 1 ? 's' : ''} of their choice.</>}</p>
@@ -1050,7 +1053,7 @@ function ScrapModal({ game, viewer }: { game: ClientGame; viewer?: number }) {
       <header className="ov-head">
         <div>
           <p className="ov-kicker">PRIVATE REVEAL · READ ONLY</p>
-          <h1>🔧 Scrap peek</h1>
+          <h1><Glyph id="scrap" label="" /> Scrap peek</h1>
           <p>Only {game.players[me].name} should look. The Component is spent; the top card stays in the deck.</p>
         </div>
       </header>

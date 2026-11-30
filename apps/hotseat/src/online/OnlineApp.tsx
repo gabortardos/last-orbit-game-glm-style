@@ -21,6 +21,7 @@ import { LOG_SFX, isMuted, sfx, startAudio, toggleMuted } from '../audio';
 import { OnlineConn, describeNetError, initialEndpointFrom } from './net';
 import type { SeatInfo, SeatViewMsg } from './types';
 import HelpTip from '../ui/Help'; // Master036 Stage 4: Help 28 dedicated field descriptions
+import Glyph from '../ui/Glyph'; // Master036 Stage 9 (QA-V-074): approved pictograms replace emoji literals
 import { ENDPOINT_HELP } from '../ui/helpTexts';
 
 const DEFAULT_ENDPOINT = 'ws://localhost:2567';
@@ -81,7 +82,9 @@ function LobbySeat({ s, mySeat }: { s: SeatInfo; mySeat: number | null }) {
         <span className="lb-muted">Seat {s.seat + 1}{s.faction ? ` · ${FACTION_POWER[s.faction].planet}` : ''}</span>
       </div>
       <span className="lb-status" data-status={s.kind === 'human' ? (s.connected ? 'connected' : 'offline') : s.kind}>
-        {s.kind === 'human' ? (s.connected ? '🌐 connected' : 'offline') : s.kind === 'bot' ? '🤖 AI' : 'open'}
+        {s.kind === 'human'
+          ? (s.connected ? <><Glyph id="network" label="" /> connected</> : 'offline')
+          : s.kind === 'bot' ? <><Glyph id="bot" label="" /> AI</> : 'open'}
       </span>
     </div>
   );
@@ -132,8 +135,8 @@ export function OnlineForm(p: {
             <span className="lb-muted">The server must be running: <b>npm run dev:server</b> (ws://localhost:2567).</span>
           </div>
           <div className="lb-tabs" role="group" aria-label="Host or join">
-            <button className="lo-btn" aria-pressed={p.hosting} onClick={() => p.onHosting(true)}>🏠 Host a table</button>
-            <button className="lo-btn" aria-pressed={!p.hosting} onClick={() => p.onHosting(false)}>🎫 Join with a code</button>
+            <button className="lo-btn" aria-pressed={p.hosting} onClick={() => p.onHosting(true)}><Glyph id="host" label="" /> Host a table</button>
+            <button className="lo-btn" aria-pressed={!p.hosting} onClick={() => p.onHosting(false)}><Glyph id="join" label="" /> Join with a code</button>
           </div>
           {!p.hosting && (
             <div className="lb-field">
@@ -198,7 +201,7 @@ export function OnlineForm(p: {
           <button className="lo-btn" data-tone="primary" disabled={p.busy} onClick={p.onConnect}>
             {p.busy ? 'Connecting…' : p.hosting ? 'Open the table' : 'Join the table'}
           </button>
-          <button className="lo-btn" onClick={p.onExit}>← Back to local modes</button>
+          <button className="lo-btn" onClick={p.onExit}><Glyph id="back" label="" /> Back to local modes</button>
         </div>
         {p.error && <div className="lb-error">{p.error}</div>}
       </div>
@@ -529,7 +532,7 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
   const reconnectOverlay = net === 'reconnecting' ? (
     <div className="reconnect-overlay" role="alertdialog" aria-live="polite" aria-label="reconnecting">
       <div className="modal">
-        <h3>📡 Connection lost</h3>
+        <h3><Glyph id="network" label="" /> Connection lost</h3>
         <p className="hint">Reconnecting automatically — your seat is held for 30 s and the match keeps flying on the server.</p>
         <p className="hint dim">Nothing to do; this closes itself. If it can&apos;t get through, the next screen offers a manual retry.</p>
       </div>
@@ -636,7 +639,7 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
         blocked={reveal !== null}
       />
       <div className="onlinebar">
-        <span className="chip">🌐 {roomId}</span>
+        <span className="chip"><Glyph id="network" label="" /> {roomId}</span>
         {notices.map((n, i) => <span key={i} className="chip">{n}</span>)}
       </div>
       {reconnectOverlay}

@@ -245,3 +245,19 @@ button { font: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+
+/* Master036 Stage 9 (QA-V-074 pictogram sweep): sizing for the approved inline
+   glyph slots that the production CSS families don't already cover. The .glyph
+   spans come from ui/Glyph.tsx (LO-PICTOGRAM-PACK-001); decorative slots pass
+   label="" and are aria-hidden at the call site. Text-baseline pictograms get
+   vertical-align so they sit with their copy; this app-level block deliberately
+   does not touch the verbatim v1-master.css families. */
+.chip .glyph, .hint .glyph { width: 14px; height: 14px; flex: none; vertical-align: -.15em; }
+.ov-head h1 .glyph, .dc-head h1 .glyph, .sc-head h1 .glyph, .rp-head h1 .glyph { width: 22px; height: 22px; flex: none; vertical-align: -.25em; }
+.ov-shout h2 .glyph { width: 18px; height: 18px; flex: none; vertical-align: -.2em; }
+.rx-actions .lo-btn .glyph, .chooser .lo-btn .glyph, .vr-actions .lo-btn .glyph { width: 16px; height: 16px; flex: none; vertical-align: -.2em; }
+.rx-muted .glyph { width: 14px; height: 14px; flex: none; vertical-align: -.15em; }
+.players small .glyph { width: 12px; height: 12px; flex: none; vertical-align: -.12em; }
+.lb-tabs .lo-btn .glyph, .lb-form-actions .lo-btn .glyph { width: 16px; height: 16px; flex: none; vertical-align: -.2em; }
+.lb-status .glyph { width: 12px; height: 12px; flex: none; vertical-align: -.1em; }
+.reconnect-overlay h3 .glyph { width: 18px; height: 18px; flex: none; vertical-align: -.2em; }

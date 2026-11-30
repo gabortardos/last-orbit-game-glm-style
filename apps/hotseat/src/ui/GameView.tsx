@@ -251,12 +251,14 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                     {p.faction && <Glyph id={p.faction} label={FACTION_POWER[p.faction].planet} />}
                   </span>
                   <div>
-                    <strong>{p.name}{!p.alive && ' 💤'}</strong>
+                    {/* QA-V-074: the 💤 marker is gone — elimination is carried by the
+                        .dead row styling plus the explicit 'derelict' status text. */}
+                    <strong>{p.name}</strong>
                     <small>
                       {p.faction ? `${FACTION_POWER[p.faction].planet} · ` : ''}
                       {p.alive ? `${handSize(game, p.id)} cards` : 'derelict'}
-                      {game.turnsOwed[p.id] > 0 && <span className="debt"> +{game.turnsOwed[p.id]}⏱</span>}
-                      {!p.alive && game.config.modules.derelicts && !p.transmissionUsed && ' · 📡 armed'}
+                      {game.turnsOwed[p.id] > 0 && <span className="debt"> +{game.turnsOwed[p.id]}<Glyph id="timer" label="turns owed" /></span>}
+                      {!p.alive && game.config.modules.derelicts && !p.transmissionUsed && <> · <Glyph id="network" label="Final Transmission armed" /></>}
                     </small>
                     {p.faction && (
                       <span className={p.factionPowerUsed ? 'spent' : 'ready'}>
@@ -346,7 +348,8 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                           className="mini lo-btn flarebtn"
                           onClick={() => dispatch({ type: 'RUST_RUN', player: viewer, card: k })}
                         >
-                          {CARD_INFO[k].emoji} {CARD_INFO[k].name}
+                          {/* QA-V-074: the approved glyph, not the engine's CARD_INFO emoji data. */}
+                          <Glyph id={k} label="" /> {CARD_INFO[k].name}
                         </button>
                         <HelpTip title={tip.title} body={tip.body} label={`About ${tip.title}`} />
                       </Fragment>
@@ -368,7 +371,8 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                           className="mini lo-btn flarebtn"
                           onClick={() => setBashKind(k)}
                         >
-                          {CARD_INFO[k].emoji} {CARD_INFO[k].name}
+                          {/* QA-V-074: the approved glyph, not the engine's CARD_INFO emoji data. */}
+                          <Glyph id={k} label="" /> {CARD_INFO[k].name}
                         </button>
                         <HelpTip title={tip.title} body={tip.body} label={`About ${tip.title}`} />
                       </Fragment>

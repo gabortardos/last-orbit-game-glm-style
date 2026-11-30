@@ -98,3 +98,25 @@ Each stage: port → tests + typecheck ×3 + build → desktop/mobile screenshot
 **Evidence:** 137/137 unit · 10/10 e2e · typecheck ×3 · sim 16,500 · build green (e2e-gated).
 
 **Not in this stage (stays registered):** Stages 4–9 unchanged and next (per-stage gates now include e2e); the formal A01–A24 matrix remains the owner standing gate — this harness is an in-repo subset of it, not a replacement.
+
+## 9. Stage 4 — actual port (append; same owner authorization as Stage 2, 2026-11-30)
+
+**Scope:** Help 28 (QA-V-069) + the native-title migration, per the registered table and INTEGRATION.md steps 2/10 plus the 033 `help-migration-inventory.json` policy (*essential data → visible label/inline hint; optional detail → dedicated info button; obvious labeled navigation → no redundant help; never inside action elements*).
+
+**New imports (import-log #7):** `production/help.js` (member SHA-256 `8d8909ae…296969`, 5,804 bytes) — ported verbatim to `apps/hotseat/src/ui/visual/helpRuntime.ts` (ESM export instead of the `window.LOHelp` global, TS annotations, typed PopoverTip alias; behavior byte-identical: hover/focus show, click pin, Escape + outside close, one active scope, viewport-aware placement with popover-manual + fixed fallback, `setBlocked` privacy purge, MutationObserver auto-detach). `help-contract.json` (`5ccf021a…`) and the 033 inventory (`e62ff0fe…`) read as authority, not shipped. ZIP re-verified byte-exact (`dbcce193…3b0bf7`) before extraction; `help.css` (Stage 1, `a915c20d…`) re-checked byte-identical.
+
+**Implemented:**
+- `ui/Help.tsx` — `HelpProvider` (one mounted runtime scope per app, portal body; StrictMode-idempotent register/detach; privacy gate: `blocked` purges registrations and rejects fresh ones) + `HelpTip` (the dedicated `type="button" .lo-help-trigger`; accessible name via `aria-label`; dev-warn on contract-violating copy).
+- `ui/helpTexts.ts` — the typed authorized descriptor map: `FACTION_POWER_TIP` ×8 (verbatim heading/body split of the old rail-chip titles), `REACTION_HELP` ×5, `overrideHelp` (state-aware incl. the exact disabled reason), `redirectHelp` (per-target consequence, verbatim), `salvageRunHelp`/`kitBashHelp` (blurb + power sentence, verbatim), `DEEP_SIGHT_HELP`, `ENDPOINT_HELP`; `HELP_LIMITS` + `isValidHelpDescriptor` pin the contract (title ≤140, body ≤650, plain text).
+- **Migration map — 27 live sites** (the inventory's 44-site census predates the Stage 1–3 deletions; re-censused 2026-11-30): **12 → dedicated triggers** (Overlays: Deflect/Flare Skip/Court Favor/Ringwall/Axial Tilt + per-target redirect tips + state-aware Override tip; GameView: 8 rail power chips, Salvage Run/Kit Bash option cards, Deep Sight Look; OnlineApp: server-address field description). **15 → dropped as redundant** (equivalent visible/accessible explanation exists: 5 HUD metric titles vs visible values + the furybox note, Kit Bash target row vs its hint, cornerctl Civs/Help nav, seat editor, new galaxy, Host/Join, fleet chips, room code). No blanket replacement — site-by-site per the 033 policy.
+- `App.tsx` — `HelpProvider` wraps all three surfaces; `blocked={gateFor !== null}` wires the pass-and-play handoff as the privacy gate (contract: purge private-UI help at handoff).
+- `v1.css` — one deliberate containment adaptation, recorded in-file: `.player .ready/.spent` rows `display:flex` + trigger `margin-left:auto` (was `display:block`) to host the 40/44px authorized touch target beside the status text.
+
+**Tests:** `help-tip.test.tsx` (descriptor contract + plain-text pins, fleet coverage = `FACTION_LABEL`, redirect/override verbatim copy, SSR trigger DOM, **game surface renders zero `title=` attributes** with triggers ≥ faction count) → **145/145 unit**; `e2e/help.spec.ts` on the production build (menu zero native titles; live: dedicated trigger pins a `popover=manual` `.lo-help-tip`, `aria-pressed`/`aria-describedby` wiring, `:popover-open` state, Escape and outside-pointerdown close, ≥40px touch target) → **12/12 e2e**.
+
+**Evidence:** typecheck ×3 · 145/145 unit · build green · 12/12 e2e · sim 16,500. Screenshots (gitignored `e2e/.evidence/`): desktop tip open — composition matches the help.css contract (gold-heading tip below-right of the trigger, rail trigger right-aligned in the flex row); mobile 390 — the tip correctly hides when its trigger leaves the viewport (master behavior). 
+
+**Observations (recorded, not Stage 4 defects):** (1) a pre-existing mobile-game artifact — two tall star-field strips at 390px over the scenario/log area (D-038 `motion-far/near.svg` layers; persists with the tip closed) → Stage 8 (Scene 20/Motion 21) scope, flagged for the owner's A-matrix. (2) Reaction-window tip markup is covered by SSR + the shared trigger mechanism; the formal in-browser reaction tip pass belongs to the owner's A01–A24 standing gate.
+
+**Not in this stage (stays registered):** QA-V-074's pictogram/emoji sweep (352 literal sites / 5 dynamic) — Stage 9; its **native-title part is closed by this stage**. Stages 5–9 next: Results 30 verify → Lobby 31 → Reference 32/canon → Motion/Reveal/Scene → QA-V-074 sweep.
+

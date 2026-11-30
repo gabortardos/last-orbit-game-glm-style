@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, Fragment, useRef, useState } from 'react';
 import { CARD_INFO, canAxialTilt, canCourtFavor, canRespond, canRingWall, eligibleReactorIds, furyDepthLimit, openRespondents, visibleLogFor } from '@last-orbit/game-core';
 import type { CardKind, Command, LogEntry, MatchReport } from '@last-orbit/game-core';
 import { deckSize, handSize } from '../online/types';
@@ -6,6 +6,8 @@ import type { ClientGame, PendingTimer } from '../online/types';
 import { CAPTAIN_PORTRAIT, CARD_FACE, ENV_BACKGROUND } from './visualAssets';
 import { GLYPH } from './glyphs';
 import Hand from './Hand';
+import HelpTip from './Help'; // Master036 Stage 4: Help 28 dedicated tips (QA-V-069 contract)
+import { REACTION_HELP, overrideHelp, redirectHelp } from './helpTexts';
 import { FACTION_POWER } from './factions';
 
 /**
@@ -493,24 +495,29 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                 <div className="rx-picker">
                   <p className="rx-muted">{lead}</p>
                   <div className="rx-actions">
-                    {game.players.filter((q) => q.alive && q.id !== id).map((q) => (
-                      <button
-                        key={q.id}
-                        type="button"
-                        className="lo-btn"
-                        title={`The attack hits ${q.name} instead${mode === 'tilt' ? ' — with NO payload growth (a flat refusal)' : (pending.reason === 'ion_surge' || pending.reason === 'tractor') ? ' and grows by 1' : ''}.`}
-                        onClick={() => {
-                          setRedirect(null);
-                          dispatch(mode === 'flare'
-                            ? { type: 'FLARE_SKIP', player: id, target: q.id }
-                            : mode === 'tilt'
-                              ? { type: 'AXIAL_TILT', player: id, target: q.id }
-                              : { type: 'DEFLECT', player: id, target: q.id });
-                        }}
-                      >
-                        {q.name} ({handSize(game, q.id)})
-                      </button>
-                    ))}
+                    {game.players.filter((q) => q.alive && q.id !== id).map((q) => {
+                      // Help 28 (Stage 4): per-target consequence tip — verbatim old title copy.
+                      const tip = redirectHelp(q.name, mode === 'tilt' ? 'tilt' : (pending.reason === 'ion_surge' || pending.reason === 'tractor') ? 'grow' : 'plain');
+                      return (
+                        <Fragment key={q.id}>
+                          <button
+                            type="button"
+                            className="lo-btn"
+                            onClick={() => {
+                              setRedirect(null);
+                              dispatch(mode === 'flare'
+                                ? { type: 'FLARE_SKIP', player: id, target: q.id }
+                                : mode === 'tilt'
+                                  ? { type: 'AXIAL_TILT', player: id, target: q.id }
+                                  : { type: 'DEFLECT', player: id, target: q.id });
+                            }}
+                          >
+                            {q.name} ({handSize(game, q.id)})
+                          </button>
+                          <HelpTip title={tip.title} body={tip.body} label={`About redirect target ${q.name}`} />
+                        </Fragment>
+                      );
+                    })}
                     <button type="button" className="lo-btn" data-tone="quiet" onClick={() => setRedirect(null)}>Cancel redirect</button>
                   </div>
                 </div>
@@ -533,11 +540,13 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   className="lo-btn"
                   data-action="DEFLECT"
                   data-seat={id}
-                  title="Send this attack at any other captain instead — its payload grows by 1 (⚡ discards +1 card; 🧲 keeps 1 fewer). Once per captain per chain; a single Override still cancels everything."
                   onClick={() => setRedirect('card')}
                 >
                   ↪️ Deflect — pass it on +1
                 </button>
+              )}
+              {canDeflectCard && (
+                <HelpTip title={REACTION_HELP.deflect.title} body={REACTION_HELP.deflect.body} label={`About ${REACTION_HELP.deflect.title}`} />
               )}
               {canFlare && (
                 <button
@@ -545,11 +554,13 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   className="lo-btn"
                   data-action="FLARE_SKIP"
                   data-seat={id}
-                  title="☿ Mercury faction power (once per match): redirect this attack as if playing ↪️ — paying no card (the payload still grows; chain and 📡 rules apply). After this, you are visibly just fast."
                   onClick={() => setRedirect('flare')}
                 >
                   ☿ Flare Skip — free redirect +1
                 </button>
+              )}
+              {canFlare && (
+                <HelpTip title={REACTION_HELP.flareSkip.title} body={REACTION_HELP.flareSkip.body} label={`About ${REACTION_HELP.flareSkip.title}`} />
               )}
               {canFavor && (
                 <button
@@ -557,11 +568,13 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   className="lo-btn"
                   data-action="COURT_FAVOR"
                   data-seat={id}
-                  title="♀ Venus faction power (once per match): reverse this Requisition — the initiator gifts YOU 1 card instead (no card paid). One 📡 still cancels the whole exchange, and the Favor is spent either way; the initiator may ↪️ the tribute onward."
                   onClick={() => dispatch({ type: 'COURT_FAVOR', player: id })}
                 >
                   ♀ Court Favor — flip the tribute
                 </button>
+              )}
+              {canFavor && (
+                <HelpTip title={REACTION_HELP.courtFavor.title} body={REACTION_HELP.courtFavor.body} label={`About ${REACTION_HELP.courtFavor.title}`} />
               )}
               {canWall && (
                 <button
@@ -569,11 +582,13 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   className="lo-btn"
                   data-action="RING_WALL"
                   data-seat={id}
-                  title="♄ Saturn faction power (once per match): this theft fizzles — the attacker's card is already spent, yours stays. Destruction (⚡/🧲) is not theft: it passes the rings, and that is the counterplay."
                   onClick={() => dispatch({ type: 'RING_WALL', player: id })}
                 >
                   ♄ Ringwall — the rings eat it
                 </button>
+              )}
+              {canWall && (
+                <HelpTip title={REACTION_HELP.ringWall.title} body={REACTION_HELP.ringWall.body} label={`About ${REACTION_HELP.ringWall.title}`} />
               )}
               {canTilt && (
                 <button
@@ -581,27 +596,37 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
                   className="lo-btn"
                   data-action="AXIAL_TILT"
                   data-seat={id}
-                  title="♅ Uranus faction power (once per match): the attack slides off — re-aimed at another captain with NO payload growth. Not ☿'s aggressive redirect: a flat refusal. (Two captains: it slides straight back at the attacker.)"
                   onClick={() => setRedirect('tilt')}
                 >
                   ♅ Axial Tilt — refuse it
                 </button>
               )}
+              {canTilt && (
+                <HelpTip title={REACTION_HELP.axialTilt.title} body={REACTION_HELP.axialTilt.body} label={`About ${REACTION_HELP.axialTilt.title}`} />
+              )}
               {!isInitiator && (
-                <button
-                  type="button"
-                  className="lo-btn"
-                  data-action="OVERRIDE"
-                  data-seat={id}
-                  data-tone="primary"
-                  disabled={p.alive && !hasCard}
-                  title={p.alive && !hasCard ? 'No Comms Override in hand' : p.alive ? 'Flip the outcome — cancel it, or restore a cancelled strike.' : "Final transmission: even a derelict's last Override counts."}
-                  onClick={() => dispatch({ type: 'OVERRIDE', player: id })}
-                >
-                  {p.alive
-                    ? (cancelled ? '📡 Override — restore it' : '📡 Override — CANCEL it')
-                    : '📡 Final Transmission'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="lo-btn"
+                    data-action="OVERRIDE"
+                    data-seat={id}
+                    data-tone="primary"
+                    disabled={p.alive && !hasCard}
+                    onClick={() => dispatch({ type: 'OVERRIDE', player: id })}
+                  >
+                    {p.alive
+                      ? (cancelled ? '📡 Override — restore it' : '📡 Override — CANCEL it')
+                      : '📡 Final Transmission'}
+                  </button>
+                  {/* Help 28 (Stage 4): enabledHelpSeparateFromDisabledAction — the tip carries
+                      the state copy, including the exact authorized disabled reason. */}
+                  <HelpTip
+                    title={overrideHelp(p.alive, hasCard).title}
+                    body={overrideHelp(p.alive, hasCard).body}
+                    label="About Comms Override"
+                  />
+                </>
               )}
               <button
                 type="button"

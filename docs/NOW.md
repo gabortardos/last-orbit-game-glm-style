@@ -2,6 +2,22 @@
 
 ## Session 27 — QA-V-079 MENU REPAIR: hero scope fixed at source (.v1.hero), Playwright browser regression landed, recovery validated, Stages 2–3 pushed — 2026-11-30 ✅
 
+## Session 28 — MASTER 036 STAGE 4: Help 28 + native-title migration — verbatim runtime port, 27-site contextual map, 145/145 + 12/12 e2e — 2026-11-30 ✅
+
+**Dev plan step executed:** D-051 registered port, Stage 4 of Stages 2–9 (owner authorization recorded in the integration doc §6): Help 28 (QA-V-069) + the native-title migration, per INTEGRATION.md safe-port order and the 033 migration-inventory policy. UI-only; engine untouched.
+
+- **New master imports (import-log #7, all hash-gated):** `production/help.js` (`8d8909ae…296969`, 5,804 B) → verbatim algorithm port `apps/hotseat/src/ui/visual/helpRuntime.ts` (ESM+TS, behavior byte-identical); `help-contract.json` (`5ccf021a…`) + 033 `help-migration-inventory.json` (`e62ff0fe…`) read as authority, not shipped. ZIP re-verified byte-exact (`dbcce193…3b0bf7`); `help.css` re-checked byte-identical (`a915c20d…`).
+- **Adapter:** `ui/Help.tsx` — one `HelpProvider` scope for all surfaces (App.tsx) with the contract's privacy gate wired to the pass-and-play handoff (`blocked={gateFor !== null}` → `setBlocked` purge), plus `HelpTip`, the dedicated `type="button" .lo-help-trigger` (never inside action elements). `ui/helpTexts.ts` — the typed authorized descriptor map with contract pins (`title ≤140`, `body ≤650`, plain text).
+- **Migration (QA-V-074 title part CLOSED):** 27 live native-title sites re-censused (the inventory's 44 predates Stage 1–3 deletions). 12 → dedicated Help 28 triggers with verbatim copy (reaction power buttons + per-target redirect + state-aware Override; 8 rail power chips; Salvage Run/Kit Bash cards; Deep Sight; online server field). 15 → dropped as redundant where an equivalent visible/accessible explanation exists (HUD metrics vs visible values + furybox note; bash-target row vs its hint; cornerctl nav; seat editor; new galaxy; Host/Join; fleet chips; room code). No blanket replacement.
+- **Recorded adaptation:** v1.css `.player .ready/.spent` rows `display:flex` + trigger `margin-left:auto` (was `display:block`) to host the 40/44px authorized touch target — one deliberate containment adaptation, commented in-file.
+- **Regression pins:** `help-tip.test.tsx` (descriptor contract, verbatim redirect/override copy, SSR trigger DOM, **zero `title=` attributes on the game surface**); `e2e/help.spec.ts` live on the production build (trigger pins a `popover=manual` `.lo-help-tip`, aria wiring, `:popover-open`, Escape + outside close, ≥40px touch target, menu zero native titles).
+- **Evidence (full battery):** typecheck ×3 · **145/145 unit** (was 137) · build green · **12/12 e2e** (was 10) · sim 16,500 (balance report unchanged). Screenshots in gitignored `e2e/.evidence/` — desktop tip composition matches the help.css contract; mobile tip correctly hides when its trigger leaves the viewport.
+- **Observations recorded (not Stage 4 defects):** pre-existing 390px game-view star-field strips (D-038 motion svg layers → Stage 8 scope, flagged for the owner A-matrix); reaction-window tips covered by SSR + shared mechanism, formal live pass in the owner's A01–A24 gate.
+- **AI Nexus:** re-checked at session start — still unavailable (HTTP 404); standing local record unchanged, nothing to sync.
+
+**Remaining (stages 5–9 next, same per-stage gate):** Results 30 verify → Lobby 31 → Reference 32/canon → Motion 21/Reveal 22/Scene 20 → QA-V-074 pictogram sweep (352 literal / 5 dynamic sites). Owner standing gates unchanged: A01–A24 formal matrix, rights/release certification. VISUAL mailbox: QA-G-027 appended with the Stage 4 import + evidence record.
+
+
 **Dev plan step executed:** owner-reported broken main menu (VISUAL QA-V-079) after the interrupted integration session: recovery first, then root-cause repair + browser-level regression. UI-only; engine untouched.
 
 - **Recovery before edits (nothing lost):** local main was `98737f6` — Stage 2 (`a424529`) + Stage 3 (`98737f6`) intact but UNPUSHED; baseline re-validated (134/134 tests, typecheck ×3, build) before any change; both commits pushed together with this session's fix.

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, Fragment, useRef, useState, type CSSProperties } from 'react';
 import { CARD_INFO } from '@last-orbit/game-core';
 import type { CardKind, Command, FactionId, MatchReport } from '@last-orbit/game-core';
 
@@ -18,6 +18,10 @@ import Inspection from './Inspection';
 import { commandActions, commandPicker, CATEGORY, timingOf } from './handModel';
 import { CARD_FACE, CARD_BACK, CAPTAIN_AVATAR } from './visualAssets';
 import { FACTION_POWER } from './factions';
+import HelpTip from './Help'; // Master036 Stage 4: Help 28 dedicated tips (QA-V-069 contract)
+import { DEEP_SIGHT_HELP, FACTION_POWER_TIP, kitBashHelp, salvageRunHelp } from './helpTexts';
+
+/* D-031 chip tips moved to the Help 28 authorized descriptor map (helpTexts.FACTION_POWER_TIP, Stage 4). */
 
 const asStyle = (vars: Record<string, string>) => vars as CSSProperties;
 
@@ -131,17 +135,17 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           pips) and the engine-owned timer slot. Never any hidden-deck content. */}
       <div className="lo-hud hudstrip">
         <div className="systems" style={{ '--metric-count': (game.config.modules.sunFury ? 6 : 5) + (game.timer ? 1 : 0) } as CSSProperties}>
-          <div className="metric" title="Draw pile — face down. Drawing is how a ☀️ finds you.">
+          <div className="metric">
             <Glyph id="deck" label="Draw pile" />
             <div><span className="value">{deckSize(game)}</span><span className="label">Deck</span></div>
             <img src={CARD_BACK} alt="" />
           </div>
-          <div className="metric" title={topDiscard ? `Discard pile — top: ${CARD_INFO[topDiscard].name}` : 'Discard pile — empty'}>
+          <div className="metric">
             <Glyph id="discard" label="Discard pile" />
             <div><span className="value">{game.discard.length}</span><span className="label">Discard</span><span className="top-discard">{topDiscard ? CARD_INFO[topDiscard].name : 'Empty pile'}</span></div>
             {topDiscard && <img src={CARD_FACE[topDiscard]} alt={CARD_INFO[topDiscard].name} />}
           </div>
-          <div className="metric" title="Solar Ruptures still hidden in the deck">
+          <div className="metric">
             <Glyph id="rupture" label="Ruptures left" />
             <div><span className="value">{rupturesLeft}</span><span className="label">Ruptures left</span></div>
           </div>
@@ -149,12 +153,12 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
             <Glyph id="timer" label="Turn" />
             <div><span className="value">{game.turnCount}</span><span className="label">Turn</span></div>
           </div>
-          <div className="metric" title="Play direction around the table">
+          <div className="metric">
             <Glyph id={game.direction === 1 ? 'forward' : 'back'} label="Direction" />
             <div><span className="value long">{game.direction === 1 ? 'Clockwise ↻' : 'Counter-clockwise ↺'}</span><span className="label">Direction</span></div>
           </div>
           {game.config.modules.sunFury && (
-            <div className="metric" title={`Sun Fury ${game.sunFury}/5 — from Fury 2 a contained ☀️ must go back within the top 15 cards (3 → 10, 4 → 7, 5 → 5).`}>
+            <div className="metric">
               <Glyph id="sun-fury" label="Sun Fury" />
               <div><span className="value">{game.sunFury}/5</span><span className="label">Sun Fury</span><span className="pips">{pips}</span></div>
             </div>
@@ -185,8 +189,15 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                       {!p.alive && game.config.modules.derelicts && !p.transmissionUsed && ' · 📡 armed'}
                     </small>
                     {p.faction && (
-                      <span className={p.factionPowerUsed ? 'spent' : 'ready'} title={FACTION_CHIP[p.faction].title}>
+                      <span className={p.factionPowerUsed ? 'spent' : 'ready'}>
                         {FACTION_POWER[p.faction].name} · {p.factionPowerUsed ? 'spent' : 'ready'}
+                        {/* Help 28 (Stage 4): the once-per-match power summary moved from a native
+                            title to a dedicated tip trigger next to the status text. */}
+                        <HelpTip
+                          title={FACTION_POWER_TIP[p.faction].title}
+                          body={FACTION_POWER_TIP[p.faction].body}
+                          label={`About ${FACTION_POWER_TIP[p.faction].title}`}
+                        />
                       </span>
                     )}
                   </div>
@@ -257,16 +268,20 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
               {me.faction === 'rustborn' && !me.factionPowerUsed && salvageOptions.length > 0 && (
                 <div className="chooser">
                   <span className="hint">♂ Salvage Run — take from discard, free (once per match; a 📡 can cancel it):</span>
-                  {salvageOptions.map((k) => (
-                    <button
-                      key={`rust-${k}`}
-                      className="mini lo-btn flarebtn"
-                      title={`${CARD_INFO[k].blurb}\n(Faction power: take this card into your hand for free — opens a reaction window first.)`}
-                      onClick={() => dispatch({ type: 'RUST_RUN', player: viewer, card: k })}
-                    >
-                      {CARD_INFO[k].emoji} {CARD_INFO[k].name}
-                    </button>
-                  ))}
+                  {salvageOptions.map((k) => {
+                    const tip = salvageRunHelp(k);
+                    return (
+                      <Fragment key={`rust-${k}`}>
+                        <button
+                          className="mini lo-btn flarebtn"
+                          onClick={() => dispatch({ type: 'RUST_RUN', player: viewer, card: k })}
+                        >
+                          {CARD_INFO[k].emoji} {CARD_INFO[k].name}
+                        </button>
+                        <HelpTip title={tip.title} body={tip.body} label={`About ${tip.title}`} />
+                      </Fragment>
+                    );
+                  })}
                 </div>
               )}
 
@@ -275,16 +290,20 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
               {me.faction === 'kitbash' && !me.factionPowerUsed && !bashKind && (
                 <div className="chooser">
                   <span className="hint">🌍 Kit Bash — one Component as a full pair (once per match; 📡-able):</span>
-                  {(['coolant', 'hull'] as const).filter((k) => me.hand.includes(k)).map((k) => (
-                    <button
-                      key={`bash-${k}`}
-                      className="mini lo-btn flarebtn"
-                      title={`${CARD_INFO[k].blurb}\n(Faction power: play this single Component as a completed matching pair — siphon 1 random card from a chosen captain. One 📡 cancels the siphon; the victim may ↪️ it onward; the power is spent either way.)`}
-                      onClick={() => setBashKind(k)}
-                    >
-                      {CARD_INFO[k].emoji} {CARD_INFO[k].name}
-                    </button>
-                  ))}
+                  {(['coolant', 'hull'] as const).filter((k) => me.hand.includes(k)).map((k) => {
+                    const tip = kitBashHelp(k);
+                    return (
+                      <Fragment key={`bash-${k}`}>
+                        <button
+                          className="mini lo-btn flarebtn"
+                          onClick={() => setBashKind(k)}
+                        >
+                          {CARD_INFO[k].emoji} {CARD_INFO[k].name}
+                        </button>
+                        <HelpTip title={tip.title} body={tip.body} label={`About ${tip.title}`} />
+                      </Fragment>
+                    );
+                  })}
                 </div>
               )}
               {bashKind && (
@@ -294,7 +313,6 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                     <button
                       key={`bash-at-${p.id}`}
                       className="mini lo-btn flarebtn"
-                      title={`Steal 1 random card from ${p.name}'s hand as a completed pair (one 📡 cancels; they may ↪️ it onward).`}
                       onClick={() => { dispatch({ type: 'KIT_BASH', player: viewer, card: bashKind, target: p.id }); setBashKind(null); }}
                     >
                       {p.name} ({handSize(game, p.id)})
@@ -311,11 +329,11 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   <span className="hint">♆ Deep Sight — peek at the top 3 cards, free (once per match):</span>
                   <button
                     className="mini lo-btn flarebtn"
-                    title="Faction power: privately view the top 3 cards of the deck, in order — a Deep-Space Scan without spending the card. Only you see them; the deck does not change."
                     onClick={() => dispatch({ type: 'DEEP_SIGHT', player: viewer })}
                   >
                     🔭 Look
                   </button>
+                  <HelpTip title={DEEP_SIGHT_HELP.title} body={DEEP_SIGHT_HELP.body} label={`About ${DEEP_SIGHT_HELP.title}`} />
                 </div>
               )}
 
@@ -355,10 +373,12 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
 
       {/* D-023: help + codex stay reachable above every window, even mid-reaction.
           These are also the A15 focus-return targets now that the header moved into
-          the shared navigation (the refs used to sit on the old top-bar buttons). */}
+          the shared navigation (the refs used to sit on the old top-bar buttons).
+          Help 28 (Stage 4): redundant native titles removed — the visible labels are
+          the accessible explanation (obvious labeled navigation takes no tip). */}
       <div className="cornerctl">
-        <button ref={civsBtn} className="ghost" onClick={() => setCivs(true)} title="Civilization codex — open any time, even mid-window"><Glyph id="civilizations" label="Civilizations" /></button>
-        <button ref={helpBtn} className="ghost" onClick={() => setHelp(true)} title="Rules & card reference — open any time, even mid-window"><Glyph id="help" label="Help" /></button>
+        <button ref={civsBtn} className="ghost" onClick={() => setCivs(true)}><Glyph id="civilizations" label="Civilizations" /></button>
+        <button ref={helpBtn} className="ghost" onClick={() => setHelp(true)}><Glyph id="help" label="Help" /></button>
       </div>
       {help && <Briefing onClose={() => { setHelp(false); helpBtn.current?.focus(); }} sunFury={game.config.modules.sunFury} derelicts={game.config.modules.derelicts} />}
       {civs && <Codex onClose={() => { setCivs(false); civsBtn.current?.focus(); }} />}

@@ -7,6 +7,7 @@ import Setup from './ui/Setup';
 import OnlineApp from './online/OnlineApp';
 import GameView from './ui/GameView';
 import { DrawReveal, HandoffGate } from './ui/Overlays';
+import { HelpProvider } from './ui/Help'; // Master036 Stage 4: one Help 28 scope for every surface
 import { sfx, LOG_SFX } from './audio';
 
 export interface StartOptions {
@@ -122,8 +123,10 @@ export default function App() {
     seenLog.current = game.log.length;
   }, [game]);
 
-  if (online) return <OnlineApp onExit={() => setOnline(false)} />;
-  if (!game) return <Setup onStart={start} onOnline={() => setOnline(true)} />;
+  // Help 28 privacy gate: while the pass-and-play handoff is up, every help tip
+  // registration is purged and fresh ones rejected (help-contract.json).
+  if (online) return <HelpProvider><OnlineApp onExit={() => setOnline(false)} /></HelpProvider>;
+  if (!game) return <HelpProvider><Setup onStart={start} onOnline={() => setOnline(true)} /></HelpProvider>;
 
   // whose eyes the UI shows the table through (solo: always the human's seat).
   // During a reaction window the view follows the first human who still owes a
@@ -135,14 +138,16 @@ export default function App() {
     : humans.includes(game.activePlayer) ? game.activePlayer : humans[0] ?? 0;
 
   return (
-    <div className="app v1">
-      {game.phase === 'command' && gateFor !== null && (
-        <HandoffGate game={game} player={gateFor} onDone={() => setGateFor(null)} />
-      )}
-      {reveal && (
-        <DrawReveal game={game} reveal={reveal} solo={humans.length === 1} onDone={() => setReveal(null)} />
-      )}
-      <GameView game={game} viewer={viewer} humans={humans} dispatch={dispatch} error={error} report={report} onNewGame={() => { setGame(null); setGateFor(null); setReveal(null); }} />
-    </div>
+    <HelpProvider blocked={gateFor !== null}>
+      <div className="app v1">
+        {game.phase === 'command' && gateFor !== null && (
+          <HandoffGate game={game} player={gateFor} onDone={() => setGateFor(null)} />
+        )}
+        {reveal && (
+          <DrawReveal game={game} reveal={reveal} solo={humans.length === 1} onDone={() => setReveal(null)} />
+        )}
+        <GameView game={game} viewer={viewer} humans={humans} dispatch={dispatch} error={error} report={report} onNewGame={() => { setGame(null); setGateFor(null); setReveal(null); }} />
+      </div>
+    </HelpProvider>
   );
 }

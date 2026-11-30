@@ -19,6 +19,8 @@ import { FACTION_LABEL } from '../ui/factions';
 import { LOG_SFX, sfx } from '../audio';
 import { OnlineConn, describeNetError, initialEndpointFrom } from './net';
 import type { SeatInfo, SeatViewMsg } from './types';
+import HelpTip from '../ui/Help'; // Master036 Stage 4: Help 28 dedicated field descriptions
+import { ENDPOINT_HELP } from '../ui/helpTexts';
 
 const DEFAULT_ENDPOINT = 'ws://localhost:2567';
 
@@ -255,12 +257,14 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
         </label>
         <label className="row">
           Server:
-          <input className="name" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} title="The Colyseus server address (npm run dev:server → ws://localhost:2567)" />
+          <input className="name" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
+          {/* Help 28 (Stage 4): dedicated field description replaces the native title */}
+          <HelpTip title={ENDPOINT_HELP.title} body={ENDPOINT_HELP.body} label={`About ${ENDPOINT_HELP.title}`} />
         </label>
 
         <div className="row">
-          <button className={`mini ${hosting ? 'on' : ''}`} onClick={() => setHosting(true)} title="Create a table and share its code">🏠 Host a table</button>
-          <button className={`mini ${!hosting ? 'on' : ''}`} onClick={() => setHosting(false)} title="Enter a code you got from the host">🎫 Join with a code</button>
+          <button className={`mini ${hosting ? 'on' : ''}`} onClick={() => setHosting(true)}>🏠 Host a table</button>
+          <button className={`mini ${!hosting ? 'on' : ''}`} onClick={() => setHosting(false)}>🎫 Join with a code</button>
         </div>
 
         {hosting ? (
@@ -339,7 +343,7 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
             <span className="seatno">Seat {s.seat + 1}</span>
             <span className="pname">{s.kind === 'open' ? '— open —' : s.name}{s.seat === mySeat ? ' (you)' : ''}</span>
             <span className="chip">{s.kind === 'human' ? (s.connected ? '🌐 connected' : 'offline') : s.kind === 'bot' ? '🤖 AI' : 'open'}</span>
-            {s.faction && (<span className="chip" title="Fleet">{FACTION_LABEL[s.faction].split('·')[0].trim()}</span>)}
+            {s.faction && (<span className="chip">{FACTION_LABEL[s.faction].split('·')[0].trim()}</span>)}
           </div>
         ))}
         {isHost ? (
@@ -370,7 +374,7 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
             <span className="seatno">Seat {s.seat + 1}</span>
             <span className="pname">{s.kind === 'open' ? '— open —' : s.name}</span>
             <span className="chip">{s.kind === 'human' ? (s.connected ? '🌐 connected' : 'offline') : s.kind === 'bot' ? '🤖 AI' : 'open'}</span>
-            {s.faction && (<span className="chip" title="Fleet">{FACTION_LABEL[s.faction].split('·')[0].trim()}</span>)}
+            {s.faction && (<span className="chip">{FACTION_LABEL[s.faction].split('·')[0].trim()}</span>)}
           </div>
         ))}
         <button className="ghost" onClick={exitToMenu}>Leave</button>
@@ -425,7 +429,7 @@ export default function OnlineApp({ onExit }: { onExit: () => void }) {
         remote
       />
       <div className="onlinebar">
-        <span className="chip" title="Room code">🌐 {roomId}</span>
+        <span className="chip">🌐 {roomId}</span>
         {notices.map((n, i) => <span key={i} className="chip">{n}</span>)}
       </div>
       {reconnectOverlay}

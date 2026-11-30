@@ -128,7 +128,11 @@
 .v1 .player .pavatar .icon { width: 16px; height: 16px; color: var(--gold); }
 .v1 .player strong { font-size: 13px; overflow-wrap: anywhere; display: block; }
 .v1 .player small { display: block; font-size: 11px; color: #b1bfcc; margin-top: 3px; }
-.v1 .player .ready, .v1 .player .spent { display: block; margin-top: 3px; }
+/* Help 28 (Stage 4, deliberate containment adaptation): the rail power-status row
+   hosts a .lo-help-trigger — flex keeps the status text left and the 40/44px
+   authorized touch target right (was display:block). */
+.v1 .player .ready, .v1 .player .spent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; }
+.v1 .player .ready .lo-help-trigger, .v1 .player .spent .lo-help-trigger { margin-left: auto; flex: none; }
 .v1 .player .ready { color: #8ed6c4; font-size: 10px; letter-spacing: .4px; }
 .v1 .player .spent { color: #b4a0a0; font-size: 10px; }
 .v1 .debt { color: var(--gold); }

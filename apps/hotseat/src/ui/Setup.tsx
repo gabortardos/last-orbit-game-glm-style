@@ -133,7 +133,6 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
                     className={`seat lo-choice ${editing === i ? 'on' : ''}`}
                     aria-pressed={editing === i}
                     onClick={() => setEditing(i)}
-                    title={`Edit seat ${i + 1}`}
                   >
                     {/* Portrait 16 contract: compact seat identity uses the square 512 avatar,
                         never the full portrait squeezed into a thumb. */}
@@ -164,7 +163,7 @@ export default function Setup({ onStart, onOnline }: { onStart: (o: StartOptions
               <div className="micro" style={{ margin: '10px 0 2px' }}>Galaxy seed</div>
               <div className="seedrow">
                 <input className="lo-field" type="number" value={seed} min={1} onChange={(e) => setSeed(Number(e.target.value) || 1)} />
-                <button className="mini lo-btn" data-tone="quiet" onClick={() => setSeed(Math.floor(Math.random() * 100000) + 1)} title="Spin a fresh galaxy">🎲 new galaxy</button>
+                <button className="mini lo-btn" data-tone="quiet" onClick={() => setSeed(Math.floor(Math.random() * 100000) + 1)}>🎲 new galaxy</button>
               </div>
               <p className="hint">Same number, same luck, every time — share a seed to race the exact same race again.</p>
             </div>

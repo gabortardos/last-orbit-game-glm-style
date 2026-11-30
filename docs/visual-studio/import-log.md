@@ -120,3 +120,17 @@ Append-only per D-042. One row per asset ever imported into this (public) repo. 
 | 1 | `LO-BRAND-11-HERO-WORDMARK` | `a9d5f4e835895960f8bd1b6bb7837927c964192f6a13856af04131a25043bc79` | 2329 | `apps/hotseat/public/visual/LO-BRAND-11-HERO-WORDMARK.svg` |
 | 2 | `LO-BRAND-11-LOCKUP-HORIZONTAL-LIGHT` | `1940997ed92b833efab3c38874703d4f6f1759e058ae50ba50d31aa5af3976cc` | 1562 | `apps/hotseat/public/visual/LO-BRAND-11-LOCKUP-HORIZONTAL-LIGHT.svg` |
 | 3 | `LO-BRAND-11-EMBLEM-GOLD` | `ed5a35944cbe7cf43585343ff9783d18269fe56695919e6c69f8582e532ce6d4` | 350 | `apps/hotseat/public/visual/LO-BRAND-11-EMBLEM-GOLD.svg` |
+
+
+## Import #7 - 2026-11-30 - Master036 Help 28 runtime + authority docs (Stage 4; delegated per D-047/D-051)
+
+- **Source:** Final Corrected Master 036 ZIP re-verified byte-exact before extraction — 69,523,589 bytes SHA-256 `dbcce1937d901f85bce1d247380212d8e932c87784c8d1adc7ae667e3a3b0bf7` (owner Drive mount); every member below re-hashed against the package `files.json` at extraction (0 mismatches).
+- **Nature:** `help.js` is a JS behavior contract, ported verbatim (algorithm byte-identical) to a TS module — ESM export instead of the `window.LOHelp` global + type annotations only. `help.css` was already imported verbatim in Stage 1 (`a915c20d…838f2`, re-checked byte-identical this session). The two JSON files are read-only authority (QA-V-069 contract + 033 migration inventory policy) and are NOT shipped.
+- **Fixture28 help-contrast review.css still NOT imported** (QA-V-069 standing rule).
+
+| # | assetId | SHA-256 | bytes | target |
+|---|---------|---------|-------|--------|
+| 1 | `production/help.js` (Help 28 runtime) | `8d8909ae3dcee8468defda276fa4523e329757c2619c6746b0c73bf405296969` | 5804 | `apps/hotseat/src/ui/visual/helpRuntime.ts` (verbatim algorithm port: ESM + TS, behavior byte-identical) |
+| 2 | `docs/parents/028/help-contract.json` (QA-V-069 authority) | `5ccf021a2c8ea0d49593c333379cdfe36c22de25d13abcb4fabfd8fbd75f748a` | 1817 | reference-only, cached `~/.cache/lo036` (not shipped) |
+| 3 | `docs/parents/033/help-migration-inventory.json` (44-site title policy) | `e62ff0feb729a64464d44cca6ef6327618b7a685227bfa80984fa4d86961b1dd` | 2332 | reference-only, cached `~/.cache/lo036` (not shipped) |
+

@@ -1,5 +1,15 @@
 # NOW — Current Status (update every work session; most recent on top; every entry must state the dev-plan step executed and what remains — Gábor's standing request, 2026-10-25)
 
+## Session 34 — D-047 step 3: release-completeness audit regenerated at completed wiring — full hash gate, port-row pins, the 62-vs-59 glyph reconciliation — 2026-11-30 ✅
+
+**Dev plan step executed:** D-047 step 3 (release-completeness audit), regenerated per its own registration at wiring time — the D-051 staged port (Stages 2–9) is complete, so the audit ran against the finished tree. Read-only; zero code or asset changes.
+
+- **Hash gate (62/62 rows):** 60 byte-copy rows re-hashed exact; 2 port rows (`glyphs.ts`, `helpRuntime.ts`) verified by original re-verification + NEW append-only shipped-port pins in the import-log audit addendum. Gold-standard chain executed live: pack-07 ZIP re-hashed in full (`1861d7ecd72a…844279` — the value behind import #4's cited prefix), member `glyphs.js` exact (`ba424ec8…90a58f`/20,784 B), its 59 entries byte-identical to the shipped module (wrapper-only delta); `help.js` exact from the Master036 cache (`8d8909ae…`/5,804 B).
+- **Findings (recorded, none blocking):** ① the first audit draft silently skipped 8 import-log rows (narrow table parser) and hash-checked port targets against member pins — corrected audit: all 62 rows, explicit copy/port semantics ("an audit that cannot fail is not checking"); ② **62-vs-59 glyph reconciliation** — the pack has 62 icons, the module ports 59 (sound-off/sound-on/sun-fury never ported): the "62 glyphs" prose described the PACK, not the module; approved SoundBtn glyphs DO exist unported (owner visual-check item; mailbox QA-G-024 pending — visual repo + AI Nexus 404 all session); ③ Brand11 hero-wordmark SVG imported but unreferenced (hero slot = Brand013 PNG per Task-28).
+- **Wiring coverage:** `public/visual/` 58 files == approved set exactly (∅ unapproved, ∅ missing); 18 CardKind + 8 faction bindings re-derived; footer still mounted pre-flip (correct). **Verdict: D-047 step 3 PASS** — every visual element present AND approved.
+- **Evidence:** audit ledger 76 checks / 0 fail (self-contained script, editor-written per the mangled-heredoc protocol) · typecheck ×3 · 179/179 unit · build green · 12/12 e2e (same tree as Stage 9) · sim N/A.
+- **Next step (stated, not started):** the remaining D-048 release gates are owner-side — owner release acceptance (A01–A24 matrix + visual check of the integrated build incl. the swept surfaces) → review-footer removal at production flip → owner-PC deploy per `docs/19`. First agent action of the next run: mailbox check (QA-G-024 write when the visual repo is reachable again).
+
 ## Session 33 — MASTER 036 STAGE 9: QA-V-074 pictogram sweep — every rendered element pictogram is now an approved LO-PICTOGRAM-PACK-001 glyph; textual canon layers deliberately kept — 2026-11-30 ✅
 
 **Dev plan step executed:** D-051 registered port, Stage 9 of Stages 2–9 (the FINAL registered stage): QA-V-074 pictogram/emoji sweep, site-by-site — no blanket replacement. UI-only; engine untouched (the engine's `CARD_INFO.emoji` data stays authoritative per QA-V-073 discipline).
@@ -10,6 +20,7 @@
 - **Regression pins:** new `ui/__tests__/qa-v074.test.tsx` (5 SSR pins); e2e `help.spec.ts` hardened to `:popover-open` — the unscoped `.lo-help-tip` locator was a latent strict-mode flake (a reaction window legitimately registers several tips at once; the sweep adds none).
 - **Evidence (full battery):** typecheck (all 3 tsconfigs) · **179/179 unit** (was 174) · build green · **12/12 e2e** on the production build · sim not required (engine untouched). Owner A01–A24 matrix + visual check of the swept surfaces remain the standing acceptance gates.
 - **AI Nexus:** re-checked this session — still unavailable (HTTP 404); standing local record unchanged.
+
 
 ## Session 32 — MASTER 036 STAGE 8: Scene 20 + Motion 21 + Reveal 22 — the table now hosted by the approved cinematic plate, with real persisted scene/motion settings and fail-closed scenic waiting gaps — 2026-11-30 ✅
 

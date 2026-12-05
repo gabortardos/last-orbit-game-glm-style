@@ -1,4 +1,4 @@
-import { Suspense, lazy, Fragment, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CARD_INFO } from '@last-orbit/game-core';
 import type { CardKind, Command, FactionId, MatchReport } from '@last-orbit/game-core';
 
@@ -127,10 +127,19 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
     setSceneOpen(false);
     sceneTrigger.current?.focus();
   };
+  /** R1 stable gameplay shell (contracts/r1-stable-gameplay-shell.json): below
+      1024px the workspace shows ONE section at a time — Action / Captains /
+      Flight log. Every command handoff resets to Action so the incoming captain
+      lands on their own hand (the reference's purposeful phase-entry reset);
+      on ≥1024px all three sections render at once and this state is inert. */
+  const [tab, setTab] = useState<'hand' | 'captains' | 'log'>('hand');
   const solo = humans.length === 1;
   const me = game.players[viewer];
   const active = game.players[game.activePlayer];
   const myTurn = game.phase === 'command' && game.activePlayer === viewer;
+  // R1 shell: every command handoff snaps the mobile workspace back to Action
+  // (≥1024px shows all sections, so this only matters below the tab breakpoint).
+  useEffect(() => { setTab('hand'); }, [viewer, myTurn]);
   const rupturesLeft = game.config.playerCount - 1 - game.rupturesOutOfGame;
   const aliveOthers = game.players.filter((p) => p.alive && p.id !== me.id);
   const salvageOptions = [...new Set(game.discard.filter((c) => c !== 'rupture' && c !== 'containment'))];
@@ -173,7 +182,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   });
 
   const table = (
-    <div className="table v1 lo-controls">
+    <div className="table v1 lo-controls r1" data-phase={headerCtx} data-tab={tab}>
       {/* D-038 rung 1: the legacy WebGL solar system — mounted only while selected,
           never alongside the Master036 plate (Stage 8 exclusivity rule). */}
       {!plate && (
@@ -238,6 +247,14 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
       </div>
 
       <div className="layout">
+        {/* R1 stable shell: mobile workspace tabs (Action / Captains / Flight log)
+            for ≤1023px — CSS hides this nav and shows all three sections on wide
+            screens, so the same DOM serves both layouts. */}
+        <nav className="lo-tabs" aria-label="Workspace sections">
+          <button type="button" className="lo-btn" aria-pressed={tab === 'hand'} onClick={() => setTab('hand')}>Action</button>
+          <button type="button" className="lo-btn" aria-pressed={tab === 'captains'} onClick={() => setTab('captains')}>Captains</button>
+          <button type="button" className="lo-btn" aria-pressed={tab === 'log'} onClick={() => setTab('log')}>Flight log</button>
+        </nav>
         <aside className="rail">
           <section className="panel">
             <div className="panelhead"><span>CAPTAINS</span><span className="small">{game.config.playerCount} SEATS</span></div>
@@ -411,14 +428,9 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                 </div>
               )}
 
-              <div className="actionbar">
-                <div>
-                  <strong>{me.name} — Command Phase</strong>
-                  <p>Play any number of cards, then draw to end the turn. Drawing is the only way a ☀️ finds you.</p>
-                </div>
-                <button className="primary lo-btn" data-tone="primary" onClick={() => dispatch({ type: 'END_TURN_DRAW', player: viewer })}>End turn · draw</button>
-              </div>
-              {error && !sel && <div className="outcome red">{error}</div>}
+              {/* R1 stable shell: the End action + command copy moved to the persistent
+                  dock row below — rejected-command feedback stays with the hand. */}
+              {error && !sel && <div className="outcome red" role="status">{error}</div>}
             </section>
           )}
 
@@ -442,6 +454,22 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           <LogFeed game={game} viewer={viewer} />
         </aside>
       </div>
+
+      {/* R1 stable shell row 4: the persistent command dock — a fixed-size row that
+          never moves while the flight log grows, keeping the primary End action on
+          screen at every viewport (contracts/r1-stable-gameplay-shell.json). While
+          other captains command (and during reaction/choice windows) it stays
+          visible but disabled — the reference's waiting behavior. */}
+      <footer className="lo-dock panel" data-phase={headerCtx}>
+        <div className="lo-dock-info">
+          <strong>{myTurn ? `${me.name} — your command` : phaseText}</strong>
+          <span className="lo-dock-note">{myTurn
+            ? 'Play any number of cards, then draw to end the turn. Drawing is the only way a ☀️ finds you.'
+            : 'Public activity appears in the flight log.'}</span>
+        </div>
+        <button className="primary lo-btn" data-tone="primary" data-dock="end" disabled={!myTurn}
+          onClick={() => dispatch({ type: 'END_TURN_DRAW', player: viewer })}>End turn · draw</button>
+      </footer>
 
       <Modals game={game} dispatch={dispatch} report={report} onNewGame={onNewGame} viewer={viewer} humans={humans} remote={remote} />
 

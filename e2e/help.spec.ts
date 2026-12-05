@@ -76,6 +76,8 @@ test.describe('Help 28 contextual tips (Stage 4)', () => {
     // detach the tip with it (verified indirectly: no stray tips in the DOM).
     await trigger.click();
     await expect(tip).toBeVisible();
-    await expect(page.locator('.lo-help-tip')).toHaveCount(1);
+    // Live-game reaction windows mount their own (closed) HelpTips mid-test —
+    // assert no stray OPEN tip, not a global DOM count of every mounted tip.
+    await expect(page.locator('.lo-help-tip:popover-open')).toHaveCount(1);
   });
 });

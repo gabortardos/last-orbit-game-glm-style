@@ -1,0 +1,242 @@
+/* ==========================================================================
+   R1 — STABLE GAMEPLAY SHELL (contracts/r1-stable-gameplay-shell.json)
+
+   Geometry port of the owner-verified reference prototype (archive
+   LO-R1-SHELL-REFERENCE, from the Drive ZIP, SHA-256 a654f15d…c1552d; the
+   reference itself validated 368/368 checks across 8 viewports and an
+   800-event flight-log stress). This layer is SCOPED OPT-IN: every rule keys
+   off `.r1` on the table root (`table v1 lo-controls r1`). It modifies NO
+   approved master036 family file, NO artwork, NO engine code — GameView keeps
+   rendering the same authorized components; only their viewport geometry is
+   contracted:
+
+     row 1  header            — stable (never moves when the log grows)
+     row 2  public HUD strip  — stable (the approved reveal.css waiting gap
+                               compresses the workspace row, nothing else)
+     row 3  workspace         — captains rail | center | flight log, each
+                               independently contained; the flight log NEVER
+                               grows the document and keeps LogFeed's own
+                               reader-position / near-bottom autoscroll logic
+     row 4  command dock      — stable; the primary End action is always on
+                               screen (disabled while another captain commands)
+
+   ≤1023px — tabs pick ONE workspace section (Action / Captains / Flight log).
+   ≤540px  — compact paddings; hand tiles at the 124px contract floor.
+   ≤500px height (short windows / high zoom) — purposeful reflow, not a trap:
+   the shell may grow the document, panels cap at 300px, and the dock sticks
+   to the viewport so the End action stays reachable (reference behavior).
+   Imported AFTER v1-master.css so equal-specificity overrides win by order.
+   ========================================================================== */
+
+/* ---- shell root: the table element becomes the viewport-locked grid ---- */
+.v1.r1 {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+  height: 100dvh;
+  min-height: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 12px;
+  overflow: hidden; /* the shell itself never scrolls — every row contains its own */
+}
+.v1.r1, .r1 * { min-width: 0; }
+
+/* rows 1–2: the approved header + HUD strip need no restyle — as fixed-size
+   grid rows they can no longer shift when the flight log grows. */
+
+/* ---- row 3 · workspace: rail | center | flight log ---- */
+.r1 .layout {
+  display: grid;
+  grid-template-columns: minmax(168px, 205px) minmax(0, 1fr) minmax(230px, 290px);
+  gap: 10px;
+  padding: 0;
+  max-width: none;
+  margin: 0;
+  min-height: 0;
+}
+.r1 .rail, .r1 .main, .r1 .right { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+
+/* captains rail: rosters grow inside the column — never the document */
+.r1 .rail {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8799a8 #101c29;
+}
+
+/* center: the hand/scenario panel is the single scroll container; title pins */
+.r1 .main > .panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8799a8 #101c29;
+  padding-top: 0; /* the pinned panelhead owns the top edge */
+}
+.r1 .main .panelhead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  background: linear-gradient(145deg, #182a3b, #101c29);
+  box-shadow: 0 1px 0 #0a1119;
+}
+
+/* flight log: independently scrollable and bounded. LogFeed's reader-position
+   + near-bottom autoscroll logic is unchanged — it just scrolls THIS box. */
+.r1 .logpanel { flex: 1; min-height: 0; }
+.r1 .logpanel .lo-panel-title { flex: none; }
+.r1 .logpanel .lo-log-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b99a69 #101c29;
+}
+
+/* compact hand: R1 tile band 124–170px at 5:7. Hand 18 drives every tile
+   dimension from these two custom properties — artwork untouched. */
+.r1 .lo-hand { --hand-card-width: clamp(124px, 12vw, 170px); --hand-gap: 9px; }
+
+/* ---- row 4 · command dock: stable, primary End action always reachable ----
+   (the fixed bottom-left review marker gets clearance from the 20px floor;
+   that marker is review-only chrome and disappears at the production flip) */
+.r1 .lo-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  margin: 0;
+  padding: 8px 12px 20px;
+}
+.r1 .lo-dock-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.r1 .lo-dock-info strong { font-size: 13px; letter-spacing: .3px; color: #f1d4a7; overflow-wrap: anywhere; }
+.r1 .lo-dock-note { font-size: 12px; line-height: 1.45; color: #b2c2d2; overflow-wrap: anywhere; }
+.r1 .lo-dock .lo-btn { flex: none; }
+.r1 .lo-dock .lo-btn[data-dock='end'] { min-width: 170px; }
+.r1 .lo-dock .lo-btn:disabled { cursor: default; }
+
+/* ---- D-052b: the reaction window is a shell row, not a free growth edge ----
+   Modals mounts <ReactionOverlay> as a bare in-flow child of the table root
+   (by design — your hand stays readable while you decide), so it lands in an
+   IMPLICIT grid row after the dock. Unbounded it overflowed the 100dvh shell:
+   response buttons rendered clipped past the fold and documentElement
+  .scrollHeight ballooned (A02 sweep catch, solo seed with an early ☄️ attack).
+   Bound the row and give the window its own contained scroll. */
+.r1 .lo-reaction {
+  grid-row: 5;
+  max-height: 46dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8799a8 #101c29;
+}
+
+/* ---- D-052d: transient overlays are a viewport layer, never a layout push ----
+   DrawReveal / HandoffGate mount .lo-overlays as a direct child of .app.v1,
+   ABOVE the scene host; the decision modals mount at table root as
+   .lo-overlays (give/storm/scrap), .lo-scan, .lo-discard (snag), .lo-rupture
+   (reinsert) and .lo-victory (ceremony). Legacy let them sit in flow (the v1
+   page scrolls), but in the R1 shell any in-flow overlay pushed the whole
+   locked document down — app grew to viewport + 593px with a reveal up
+   (docH 1393 @ 1280×800; A02 + A07 catches). In R1 every one of them becomes a
+   fixed fullscreen attention surface; the shell beneath keeps its exact
+   command-phase geometry. (The reaction window is NOT one of these — it stays
+   an in-flow shell row by design, see D-052b.) */
+.app.v1:has(.table.r1) > .lo-overlays,
+.r1 :is(.lo-overlays, .lo-scan, .lo-discard, .lo-rupture, .lo-victory) {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* waiting captain: one plate behind the pinned title, no second chrome box —
+   the scenario card reads straight off the shell, like the reference */
+.v1.r1[data-phase='waiting'] .main > .panel {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.v1.r1[data-phase='waiting'] .main .panelhead { background: rgba(16, 33, 50, .93); border-radius: 4px; }
+
+/* ---- narrow viewports: one workspace section at a time (reference tabs) ---- */
+.r1 .lo-tabs { display: none; }
+@media (max-width: 1023px) {
+  .r1 .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .r1 .lo-tabs { display: flex; flex: none; gap: 5px; grid-row: 1; grid-column: 1; }
+  .r1 .lo-tabs .lo-btn { flex: 1; min-height: 40px; padding: 6px 10px; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; }
+  .r1 .lo-tabs .lo-btn[aria-pressed='true'] { border-color: #e5c08b; color: #f6d69d; }
+  .r1 .rail, .r1 .main, .r1 .right { grid-row: 2; grid-column: 1; }
+  .r1[data-tab='hand'] :is(.rail, .right),
+  .r1[data-tab='captains'] :is(.main, .right),
+  .r1[data-tab='log'] :is(.main, .rail) { display: none; }
+}
+
+/* ---- compact phones ---- */
+@media (max-width: 540px) {
+  .v1.r1 { padding: 6px; gap: 6px; }
+  .r1 .layout { gap: 6px; }
+  .r1 .lo-dock { padding: 5px 8px 14px; gap: 8px; }
+  .r1 .lo-dock-info strong { font-size: 12px; }
+  .r1 .lo-dock-note { display: none; }
+  .r1 .lo-dock .lo-btn[data-dock='end'] { min-width: 0; flex: 1; max-width: 230px; }
+  .r1 .lo-hand { --hand-card-width: 124px; }
+  /* D-052c (narrow-phone HUD compaction): the HUD 17 family re-grids the six
+     public metrics to 3 columns ≤1180px; at 320px that stacks ~335px of HUD
+     into the LOCKED shell, so the workspace row — minmax(0,1fr) — collapses to
+     zero height and the tabs overlap the dock, losing the hit-test (probe:
+     .layout rect h=0 @320×568; the tab center landed on the dock). One row of
+     six compact metrics restores the contract: header + one-line HUD + a real
+     workspace + dock, all inside 100dvh. */
+  .r1 .lo-hud { padding: 0; gap: 0; }
+  .r1 .lo-hud .systems { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .r1 .lo-hud .metric { min-height: 0; padding: 6px 7px; gap: 5px; }
+  .r1 .lo-hud .metric .value { font-size: 14px; }
+  .r1 .lo-hud .metric .long { font-size: 10px; }
+  .r1 .lo-hud .metric .label { font-size: 9px; }
+  /* the scenic gap keeps its reveal-framing job at roomier widths; at phone
+     widths it must not eat the locked workspace (probe: ~96px of the 568 budget) */
+  .r1 .lo-hud .scene-space { min-height: 30px; }
+  /* header: one row (brand + icon-only utilities), context as a compact second
+     line — the approved ≤760 grid stacks 57px button tiles into a ~254px band
+     at 320px, which collapses the locked workspace the same way. Buttons keep
+     their accessible name via aria-label (Header.tsx), text is visual-only. */
+  .r1 .lo-nav-shell { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 10px 7px; min-height: 0; }
+  .r1 .lo-nav-context { grid-row: 2; grid-column: 1 / -1; justify-self: start; padding: 0; border: 0; }
+  .r1 .lo-nav-actions { display: flex; grid-column: 2; grid-row: 1; gap: 5px; justify-self: end; }
+  .r1 .lo-nav-shell .lo-nav-btn { min-width: 40px; min-height: 40px; padding: 7px 8px; }
+  .r1 .lo-nav-shell .lo-nav-btn > span:last-child { display: none; }
+  .r1 .lo-nav-brand { gap: 8px; }
+  .r1 .lo-nav-brand .lo-emblem { width: 30px; height: 30px; }
+  .r1 .lo-nav-brand .lo-wordmark { width: 150px; }
+  .r1 .lo-brand-copy small { display: none; }
+}
+
+/* ---- D-052: corner pair must never swallow shell clicks ----
+   Legacy v1 leaves BOTH `top: 96px` (Header-13 float, unconditioned) and the
+   ≤850px media's `bottom: 64px` applied at once; a fixed element with top+bottom
+   and auto height stretches over the right strip (y 96 → vh−64), so the invisible
+   scene/help pair blocked tab and scene clicks on narrow viewports. Found by the
+   A08 sweep at 540×720 ('Flight log' tab unclickable). R1 pins the pair back to a
+   content-sized top-right float inside the shell. */
+.r1 .cornerctl { top: 96px; bottom: auto; }
+
+/* ---- short windows / high zoom: purposeful reflow, not a trap ---- */
+@media (max-height: 500px) {
+  .v1.r1 { height: auto; min-height: 100dvh; grid-template-rows: auto auto minmax(220px, 1fr) auto; }
+  .r1 .rail, .r1 .main > .panel, .r1 .logpanel .lo-log-scroll { max-height: 300px; }
+  .r1 .lo-dock { position: sticky; bottom: 0; z-index: 20; }
+  /* D-052c: the sticky dock and the fixed corner pair can sit over the tabs row
+     mid-scroll in this reflow — navigation must win the hit-test over chrome. */
+  .r1 .lo-tabs { position: relative; z-index: 140; }
+}

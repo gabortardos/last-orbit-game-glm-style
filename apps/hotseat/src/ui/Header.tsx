@@ -86,6 +86,7 @@ export default function GameHeader({ context, phaseText, muted, disabled, onActi
               className="lo-nav-btn"
               data-action={a}
               aria-pressed={a === 'sound' ? !muted : undefined}
+              aria-label={def.label}
               disabled={disabled?.includes(a)}
               onClick={() => onAction(a)}
             >

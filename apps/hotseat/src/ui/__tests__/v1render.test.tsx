@@ -216,3 +216,43 @@ describe('Master036 Stage 6 — Lobby 31 (online pre-game on the lb-* family)', 
     expect(busy).toContain('lb-error');
   });
 });
+
+// ---- R1 — Stable Gameplay Shell (contracts/r1-stable-gameplay-shell.json) ----
+// Markup pins for the shell restructure: root facts, persistent command dock,
+// mobile workspace tabs, and the waiting variant (hand hidden, dock disabled).
+
+describe('R1 stable gameplay shell (contract gates A01–A08)', () => {
+  it('command deck: shell root facts, persistent dock with the End action, workspace tabs', () => {
+    const { g } = gameWithAttack();
+    const html = renderToString(
+      <GameView game={g} viewer={g.activePlayer} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
+    );
+    for (const s of [
+      'table v1 lo-controls r1', // shell class on the root
+      'data-phase="command"', // phase carried on the root for scoped CSS
+      'data-tab="hand"', // mobile tab state on the root (Action default)
+      'lo-tabs', // workspace tab nav present in the DOM
+      'aria-pressed="true"', // Action tab active
+      'lo-dock', // persistent command dock row
+      'data-dock="end"', // primary End action hook
+      '>End turn · draw</button>', // dock owns the draw-to-end action
+      'your command', // dock label replaces the old actionbar copy
+      'lo-log-scroll', // log has its own contained scroll box
+    ]) {
+      expect(html).toContain(s);
+    }
+    expect(html).not.toContain('actionbar'); // the in-panel actionbar is gone
+  });
+
+  it('waiting captain: dock disabled, scenario panel intact, no hand rail', () => {
+    const { g } = gameWithAttack();
+    const other = (g.activePlayer + 1) % g.players.length;
+    const html = renderToString(
+      <GameView game={g} viewer={other} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
+    );
+    expect(html).toContain('data-phase="waiting"');
+    expect(html).toContain('SCENARIO'); // reference waiting behavior: scenario stays visible
+    expect(html).not.toContain('YOUR HAND'); // hand hidden for the waiting captain
+    expect(html).toMatch(/data-dock="end" disabled/); // End action visible but disabled while waiting
+  });
+});

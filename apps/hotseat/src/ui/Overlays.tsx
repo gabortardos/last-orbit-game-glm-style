@@ -327,9 +327,13 @@ export function HandoffGate({ game, player, onDone }: { game: ClientGame; player
   );
 }
 
-/** Master anchors: jump the viewport to the flight log while the modal stays put. */
+/** Master anchors: jump the viewport to the flight log while the modal stays put.
+    R1 shell exception (contracts/r1-stable-gameplay-shell.json): the shell is a
+    viewport-locked grid whose root must never be program-scrolled — the log is
+    a contained, always-docked row there — so the document anchor is skipped. */
 const scrollToLog = () => {
   if (typeof document === 'undefined') return;
+  if (document.querySelector('.r1 .logpanel')) return;
   document.querySelector('.logpanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
@@ -353,16 +357,55 @@ export function LogFeed({ game, viewer }: { game: ClientGame; viewer?: number })
   // scrolling back through history is never yanked away by a fresh entry.
   const feed = visible.map(fmtEntry(game)).filter(Boolean);
   const ref = useRef<HTMLDivElement>(null);
+  const reader = useRef<number>(v);
+  const following = useRef(true);
+  const pinGuard = useRef(0);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-    if (nearBottom) el.scrollTo({ top: el.scrollHeight });
-  }, [feed.length]);
+    const onScroll = () => {
+      // A pin we issued ourselves must not be read as "the reader moved".
+      // One scrollTo can emit SEVERAL scroll events (animation frames, anchor
+      // adjustments); a single-shot flag would let the second one be misread
+      // as a mid-flight user scroll (gap ≥48 → following=false forever), which
+      // is exactly the "pinned at 60, dead by 150" flake. A 250ms window after
+      // a pin absorbs every event the pin itself produces; a genuine user
+      // scroll still lands outside it (tests and humans never scroll within
+      // 250ms of an append).
+      if (performance.now() < pinGuard.current) return;
+      following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // R1 A03/A04: `following` is a sticky boolean, not a measured offset —
+    // turn boundaries append multi-line batches in ONE commit (a snag logs 2+,
+    // a combat exchange 6+), and any window re-measured after the fact
+    // misreads a follower as "walked away", then remembers the stale gap and
+    // never pins again (the cascade that lost the tail in the 130+ event
+    // races). Only a REAL user scroll (the listener above) may clear it.
+    // Hotseat handoff: when command passes to another captain the READER
+    // changes — their authorized view is filtered differently, so the previous
+    // reader's offset is meaningless mid-log; snap the new reader to the
+    // newest events. A reader who deliberately scrolled back keeps their
+    // position — history browsing is never yanked (PT feedback 2026-10-25).
+    const readerChanged = reader.current !== v;
+    reader.current = v;
+    if (following.current || readerChanged) {
+      pinGuard.current = performance.now() + 250;
+      el.scrollTo({ top: el.scrollHeight });
+    }
+  }, [feed.length, v]);
   return (
     <aside className="lo-consistency logpanel" aria-label="flight log">
       <h2 className="lo-panel-title">Flight log<span className="lo-meta">{visible.length} events · full history</span></h2>
-      <div ref={ref}>
+      {/* R1 stable shell: this inner div is the log's own scroll container — the
+          panel column caps it, never the document. The reader-position and
+          near-bottom autoscroll logic below is unchanged. */}
+      <div ref={ref} className="lo-log-scroll">
         {feed.map((line, i) => (
           line.startsWith('☀️') || line.startsWith('💥') || line.startsWith('🏆')
             ? <p key={i} className="lo-log-line"><strong className="lo-log-emphasis">{line}</strong></p>

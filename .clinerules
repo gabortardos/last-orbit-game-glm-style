@@ -1,0 +1,42 @@
+# Cline workspace rules — ALWAYS IN EFFECT (loaded into every conversation in this repo)
+
+This file is Cline's persistent rule mechanism. It is intentionally short: the
+authoritative development execution instruction lives in **AGENTS.md** at the
+repository root.
+
+1. **Read AGENTS.md first, every session, before any work.** It is the
+   authoritative repository-level development execution instruction. It
+   chains to PROJECT_CONTEXT.md → docs/NOW.md → docs/13-roadmap.md →
+   docs/11-decision-log.md. Never substitute memory for the reread.
+2. **Mandatory deterministic workflow for every numbered assignment:**
+   STATE → EXECUTE → ASSESS → CORRECT → RETEST → REASSESS → SYNCHRONIZE →
+   REPORT. Reread the ENTIRE original assignment before finishing and compare
+   every requirement against actual implementation + evidence. Return to
+   incomplete feasible work. Never finish merely because compilation
+   succeeded, a selected suite passed, a component exists, or the remainder
+   "seems minor". Never substitute weaker verification for the requested
+   verification. Never redefine acceptance criteria to fit the implementation.
+3. **Requirement ledger.** Before implementing any substantial assignment,
+   build the requirement ledger from the authoritative contract (contracts/*.json
+   or the owner directive): unique IDs, original requirement reference,
+   deliverable, acceptance criterion, verification method, status
+   (NOT_RUN | FAIL | PASS | BLOCKED | AWAITING_EXTERNAL_REVIEW), actual
+   evidence, source revision, blocker. Ledger lives in docs/ledgers/ so it
+   survives conversation recovery. Never silently remove, simplify, redefine
+   or replace requirements. Deferrals only when explicitly authorized.
+4. **Completion gate.** An assignment may be reported complete ONLY after
+   `npm run verify:completion -- docs/ledgers/<ledger>.md` exits 0 against the
+   applicable contract. The validator checks REPORTING INTEGRITY — it does not
+   replace actually running the tests, taking the screenshots, or inspecting
+   the rendered result. Technical delivery ≠ verification ≠ independent VISUAL
+   acceptance ≠ owner acceptance. Never promote external approval to PASS, and
+   never report a PASS for a requirement that only a review can settle (use
+   AWAITING_EXTERNAL_REVIEW).
+5. **Evidence honesty.** PASS requires recorded evidence (command, exit code,
+   counts, file/screenshot reference) produced in this repo at the recorded
+   revision. No swallowing errors; no treating command timeouts as success;
+   verify actual terminal states (e.g. real game_over) before restarting
+   stress flows.
+6. All other standing rules (Explorer separation, no EK IP, engine purity,
+   decision logging, D-050 one-step loop, AI Nexus protocol) live in AGENTS.md
+   and remain fully in force.

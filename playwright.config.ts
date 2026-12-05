@@ -24,7 +24,10 @@ export default defineConfig({
     trace: 'off',
   },
   webServer: {
-    command: 'npm run build -w apps/hotseat && npm run preview -w apps/hotseat -- --port 4173 --strictPort --host 127.0.0.1',
+    // VITE_TEST_FIXTURES=1 arms the test-only ?logstress fixture (R1-A03
+    // single-container log stress); plain builds never include it. `npm run e2e`
+    // runs the production build of the REAL app otherwise.
+    command: 'VITE_TEST_FIXTURES=1 npm run build -w apps/hotseat && npm run preview -w apps/hotseat -- --port 4173 --strictPort --host 127.0.0.1',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: true,
     timeout: 120_000,

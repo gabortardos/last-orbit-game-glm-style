@@ -45,6 +45,21 @@
 /* rows 1–2: the approved header + HUD strip need no restyle — as fixed-size
    grid rows they can no longer shift when the flight log grows. */
 
+/* R1-A01 (HUD geometry pump): the shell's implicit column was content-sized,
+   so the strip's width followed the top-discard NAME — "Empty pile" →
+   "Boarding Party" pumped the whole row by ~126px (probe: .systems 965→1091).
+   One definite column pins every row to the shell width; the strip then fills
+   it and the (already nowrap/ellipsis) chip ellipsizes inside its equal cell
+   instead of widening the row. */
+.v1.r1 { grid-template-columns: minmax(0, 1fr); }
+/* width:100% pins the strip to its track: `.lo-hud` carries margin:auto (v1),
+   which makes an auto-width grid item shrink-to-fit — its intrinsic width then
+   pumps turn-to-turn with the scene slot's content (probe evidence: strip
+   1093.59px ↔ 1026.84px across identical 1256px tracks). A pinned strip also
+   pins .systems, so the public metrics never pump when discard names or the
+   scenic slot change (QA-V-081 no-geometry-pump). */
+.r1 .lo-hud.hudstrip { grid-template-columns: minmax(0, 1fr); width: 100%; }
+
 /* ---- row 3 · workspace: rail | center | flight log ---- */
 .r1 .layout {
   display: grid;
@@ -222,15 +237,6 @@
   .r1 .lo-brand-copy small { display: none; }
 }
 
-/* ---- D-052: corner pair must never swallow shell clicks ----
-   Legacy v1 leaves BOTH `top: 96px` (Header-13 float, unconditioned) and the
-   ≤850px media's `bottom: 64px` applied at once; a fixed element with top+bottom
-   and auto height stretches over the right strip (y 96 → vh−64), so the invisible
-   scene/help pair blocked tab and scene clicks on narrow viewports. Found by the
-   A08 sweep at 540×720 ('Flight log' tab unclickable). R1 pins the pair back to a
-   content-sized top-right float inside the shell. */
-.r1 .cornerctl { top: 96px; bottom: auto; }
-
 /* ---- short windows / high zoom: purposeful reflow, not a trap ---- */
 @media (max-height: 500px) {
   .v1.r1 { height: auto; min-height: 100dvh; grid-template-rows: auto auto minmax(220px, 1fr) auto; }
@@ -240,3 +246,231 @@
      mid-scroll in this reflow — navigation must win the hit-test over chrome. */
   .r1 .lo-tabs { position: relative; z-index: 140; }
 }
+
+/* ==========================================================================
+   R1 COMPLETION CORRECTIONS (D-053, 2026-12-05 second owner playtest).
+   Every rule stays scoped to the .r1 shell; no approved master036 family
+   file is modified — equal-specificity overrides win by import order
+   (r1-shell.css is imported last in main.tsx).
+   ========================================================================== */
+
+/* ---- R1-A02 · phase-aware, height-aware scenic budget --------------------
+   The inherited reveal.css/scene.css gaps grow the scene-space slot up to
+   clamp(100px,17vh,180px) (and clamp(240px,39vh,390px) while waiting) — under
+   the LOCKED shell that decorative band directly ate the 1fr workspace row:
+   cards, captain entries and inspections were cropped while the document fit.
+   New budget: decorative space shrinks FIRST during command/inspection/
+   decisions; waiting still frames the artwork, but bounded to a value that
+   leaves the workspace dominant (measured budget table in the A08 ledger). */
+.v1.r1 .lo-hud .scene-space { min-height: 0; height: 14px; }
+@media (max-height: 649px) { .v1.r1 .lo-hud .scene-space { height: 10px; } }
+.v1.r1[data-phase='waiting'] .lo-hud .scene-space,
+.lo-scene-host .v1.r1[data-phase='waiting'] .lo-hud .scene-space { height: clamp(56px, 10vh, 150px); }
+@media (max-height: 649px) {
+  .v1.r1[data-phase='waiting'] .lo-hud .scene-space,
+  .lo-scene-host .v1.r1[data-phase='waiting'] .lo-hud .scene-space { height: clamp(40px, 8vh, 90px); }
+}
+@media (max-width: 540px) {
+  .v1.r1 .lo-hud .scene-space { height: 8px; }
+  .v1.r1[data-phase='waiting'] .lo-hud .scene-space { height: clamp(30px, 7vh, 64px); }
+}
+
+/* ---- R1-A01 · HUD stability ---------------------------------------------
+   The public top-discard name changes with every play; give it a fixed ch
+   band with ellipsis so the metric row never re-flows horizontally. */
+.r1 .lo-hud .top-discard {
+  display: block;
+  min-width: 12ch;
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- R1-A03 · flight log: dark, coherent, readable -----------------------
+   The log panel previously rendered as loose text over the bright planetary
+   artwork. One opaque, dark, bordered panel (log + title share the box). */
+.r1 .logpanel {
+  background-color: #0a1420; /* opaque fallback — QA-V-080: even if the gradient
+     below fails to paint, the page can never bleed through the log */
+  background-image: linear-gradient(165deg, rgba(13, 24, 36, .97), rgba(8, 15, 24, .98));
+  border: 1px solid #2c4357;
+  border-radius: 6px;
+  padding: 10px 12px 12px;
+  box-shadow: inset 0 1px #ffffff10, 0 8px 24px #0006;
+}
+.r1 .logpanel .lo-panel-title { margin: 0 0 8px; }
+
+/* ---- R1-A04 · hand and inspection: replacement view geometry -------------
+   Both panes share one grid cell (see GameView .lo-swap): the hidden pane is
+   visibility:none + inert so the rail keeps its scroll position and cannot
+   trap focus. Inspection artwork is height-budgeted so the full 5:7 face,
+   rules and actions fit the workspace without arbitrary scrolling. */
+.r1 .lo-swap { display: grid; min-height: 0; }
+.r1 .lo-swap > [data-pane] { grid-area: 1 / 1; min-height: 0; min-width: 0; }
+.r1 .lo-swap[data-show='inspect'] > [data-pane='hand'],
+.r1 .lo-swap[data-show='hand'] > [data-pane='inspect'] { visibility: hidden; pointer-events: none; }
+.r1 .inspect-frame { max-width: min(340px, 42vh); } /* 42vh keeps the 5:7 face inside the pane */
+.r1 .inspect-face { max-height: 44vh; object-fit: contain; }
+.r1 .lo-inspection { padding: 12px 10px; }
+
+/* ---- R1-A04 · height-aware hand band (container query) -------------------
+   Probe evidence (2026-12-05, fresh production build): the authored fixed
+   124–170px band overflowed the LOCKED workspace at every contract height —
+   panel scrollHeight 585 vs 497 @1440×900, 562 vs 317 @1280×720 — so the
+   initial hand needed vertical panel scrolling and card bottoms landed under
+   the fold (the owner's cropped-card defect). The contract orders workspace
+   height BEFORE card shrinkage, so the band now derives its width from the
+   main column's MEASURED height (container query — no JS, no engine), and at
+   short heights the tile chrome compacts: name and timing clamp to one line
+   with ellipsis (full identity stays in the tile's accessible name, the
+   browse tooltip and the inspection view; nothing is removed from the DOM).
+   The hand-foot copy is guidance, not cards — it stays reachable through the
+   panel's own contained scroll. The rx-hand copy inside the reaction overlay
+   has no .main ancestor, so cqh falls back to the small viewport and it keeps
+   the authored width band. No artwork, no engine, no global scaling. */
+.r1 .main { container-type: size; }
+.r1 .lo-hand {
+  /* 246px = measured fixed chrome above/below the tile at full compaction-free
+     sizes (probe 1440×900: head 39.5 + tools 54 + rail pads + shell paddings),
+     minus the now-removed 18px empty-selection reservation, + slack; tile
+     chrome ~130 at the 5:7 face ratio 1.4. /1.4 converts the face budget back
+     to the band width. Tuned so the tile bottom lands inside the panel with
+     slack at every contract height. */
+  --hand-card-width: clamp(84px, calc((100cqh - 246px) / 1.4), clamp(124px, 12vw, 170px));
+}
+/* an empty selection caption must not reserve a text row (probe: 18px dead
+   chrome under every tile); the selected state keeps the ring + aria-pressed */
+.r1 .lo-hand .hand-selection:empty { display: none; }
+@media (max-height: 860px) {
+  /* short-height chrome compaction: the authored tile rhythm (min-height
+     43px label / 39px timing / 24px qty — two-line boxes for one-line data)
+     shrinks first, then the band width follows the formula — tiles stay fully
+     visible inside the locked workspace at 1280×720 instead of cropping under
+     the dock. Full identity remains in the tile's accessible name, the browse
+     tooltip and the inspection view; nothing is removed from the DOM. */
+  .r1 .lo-hand {
+    --hand-card-width: clamp(84px, calc((100cqh - 172px) / 1.4), clamp(124px, 12vw, 170px));
+  }
+  .r1 .main > .panel { padding-bottom: 6px; }
+  .r1 .main .panelhead { padding-top: 4px; padding-bottom: 4px; }
+  .r1 .lo-hand { padding-top: 6px; }
+  .r1 .lo-hand .hand-tools { padding: 0 12px 6px; }
+  .r1 .lo-hand .hand-nav button { min-height: 32px; padding: 4px 10px; }
+  .r1 .lo-hand .hand-rail { padding: 4px 12px 6px; }
+  .r1 .lo-hand .hand-tile { gap: 3px; padding: 4px; }
+  .r1 .lo-hand .hand-qty { min-height: 0; padding: 2px 6px; font-size: 10px; }
+  .r1 .lo-hand .hand-label { min-height: 0; padding: 2px 4px; }
+  .r1 .lo-hand .hand-label .glyph { width: 16px; height: 16px; }
+  .r1 .lo-hand .hand-label strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r1 .lo-hand .hand-timing { min-height: 0; padding: 3px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r1 .lo-hand .hand-foot { margin: 0 12px 8px; font-size: 11px; line-height: 1.35; }
+}
+
+/* ---- R1-A02 · short-height HUD/nav budget (the 880×620 matrix entry) -----
+   Probe: at 880×620 the HUD grew to 263.7px and the workspace row collapsed
+   to 122.8px — the HUD out-sized the workspace 2.1:1. Same compaction family
+   as the ≤540px phone block (D-052c), scoped to short viewports on ≥541px
+   widths so the phone rules below stay authoritative on phones. */
+@media (max-height: 660px) and (min-width: 541px) {
+  .r1 .lo-hud { padding: 8px 12px; }
+  .r1 .lo-hud .metric { min-height: 0; padding: 5px 8px; gap: 3px; }
+  .r1 .lo-hud .metric .value { font-size: 15px; }
+  .r1 .lo-hud .metric .long { font-size: 10px; }
+  .r1 .lo-hud .metric .label { font-size: 9px; }
+  .r1 .lo-nav-shell { padding: 6px 10px; }
+}
+
+/* ---- R1-A05 · waiting: compact truthful card ----------------------------- */
+.r1 .waitcard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+.r1 .waitcard-avatar { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #4b6377; flex: none; }
+.r1 .waitcard-copy { min-width: 0; display: grid; gap: 2px; }
+.r1 .waitcard-copy small { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #b2c2d2; }
+.r1 .waitcard-copy h2 { margin: 0; font-size: 17px; line-height: 1.25; color: #f0e6d2; }
+.r1 .waitcard-copy p { margin: 0; font-size: 13px; color: #b2c2d2; overflow-wrap: anywhere; }
+.r1 .waitcard-copy .actions { display: flex; gap: 8px; margin-top: 4px; }
+
+/* ---- R1-A05/V04 · reaction: coherent active-event workspace ---------------
+   The reaction window was an extra implicit row stacked UNDER the dock: the
+   workspace shrank to a strip and response controls fell below the fold (the
+   owner's 21:09:42 / 21:18:56 captures). New phase-aware placement: during a
+   reaction the disabled End-Turn dock row is REMOVED (it may return as a
+   phase-specific region later), the workspace keeps the 1fr row, and the
+   reaction takes the dock's former row with its own contained scroll — event
+   identity, parties, provisional outcome, deadline and the primary response
+   controls present together at ordinary desktop sizes. The unrelated waiting
+   panel is replaced by a truthful compact status (GameView). */
+.v1.r1[data-phase='reaction'] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.v1.r1[data-phase='reaction'] .lo-dock { display: none; }
+.v1.r1[data-phase='reaction'] .lo-reaction { grid-row: 4; max-height: 54dvh; }
+.r1 .lo-reaction { gap: 10px; padding: 12px; }
+.r1 .lo-reaction .rx-head h1 { font-size: clamp(20px, 2vw, 28px); margin: 3px 0; }
+.r1 .lo-reaction .rx-event { padding: 8px; gap: 10px; }
+.r1 .lo-reaction .rx-event .glyph { width: 40px; height: 40px; }
+.r1 .lo-reaction .rx-event h2 { font-size: 16px; }
+.r1 .lo-reaction .rx-outcome { padding: 9px 11px; }
+.r1 .lo-reaction .rx-outcome h2 { font-size: 16px; }
+.r1 .lo-reaction .rx-row { padding: 9px; gap: 7px; }
+.r1 .lo-reaction .rx-actions { gap: 6px; }
+.r1 .lo-reaction .rx-hand .hand-rail { padding-block: 4px 8px; }
+@media (max-width: 1023px) {
+  /* purposeful mobile reflow: the urgent decision comes FIRST (right under the
+     stable header + HUD), the tabbed workspace moves below it — no urgent
+     action hidden behind unrelated navigation. */
+  .v1.r1[data-phase='reaction'] { grid-template-rows: auto auto auto minmax(0, 1fr); }
+  .v1.r1[data-phase='reaction'] .lo-reaction { grid-row: 3; max-height: 58dvh; }
+  .v1.r1[data-phase='reaction'] .layout { grid-row: 4; }
+}
+
+/* ---- R1-A05b/V05 · mandatory decisions: contained, confirm reachable ------
+   The snag/storm/give overlays stacked tall artwork + descriptions until
+   steppers, art and text landed on different screens (21:05:26 / 21:05:29).
+   Height-aware previews (art capped to the viewport), one flex column whose
+   selection body scrolls, and the confirm bar pinned to the overlay's bottom
+   edge — heading, facts, candidates+controls and confirmation in one
+   composition. Duplicate-card steppers and the mandatory no-cancel flow are
+   untouched; only the authorized confirm dispatches. */
+.r1 :is(.lo-discard, .lo-overlays[data-kind='storm_discard'], .lo-overlays[data-kind='give']) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px clamp(12px, 3vw, 28px) 12px;
+}
+.r1 .lo-discard h1, .r1 .lo-overlays h1 { font-size: clamp(20px, 2.4vw, 30px); }
+.r1 .dc-head, .r1 .ov-head { gap: 8px; }
+.r1 .dc-head p, .r1 .ov-head p { font-size: 13px; }
+.r1 .dc-facts { gap: 6px; }
+.r1 .dc-fact { padding: 7px 9px; }
+.r1 .dc-fact strong { font-size: 19px; }
+.r1 .dc-bar, .r1 .ov-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: rgba(10, 18, 28, .96);
+  border: 1px solid #3d5266;
+  border-radius: 5px;
+  padding: 8px 10px;
+}
+.r1 .ov-bar { top: auto; } /* overlays.css pins it to the top; the confirm must sit with the reader */
+.r1 .dc-status, .r1 .ov-status { margin: 0; font-size: 12px; }
+.r1 .dc-rail, .r1 .ov-rail { flex: 1 1 auto; min-height: 0; padding-block: 4px 8px; }
+.r1 .dc-card { flex-basis: 190px; gap: 7px; padding: 8px; }
+.r1 .dc-card h2 { font-size: 15px; }
+.r1 .dc-art { max-height: 24vh; width: auto; max-width: 100%; object-fit: contain; }
+.r1 .ov-card { flex-basis: 190px; gap: 7px; padding: 8px; }
+.r1 .ov-card h2 { font-size: 15px; }
+.r1 .ov-art { max-height: 26vh; width: auto; max-width: 100%; object-fit: contain; }
+.r1 .dc-note, .r1 .ov-note { margin: 0; font-size: 12px; color: #b2c2d2; }
+
+/* ---- R1-A05c · results: actions reachable ---------------------------------
+   The victory overlay scrolls (fixed, overflow-y auto); give the wrap clear
+   bottom padding so New game / Export terminate the intentional scroll as
+   visible, clickable targets instead of touching the viewport edge. */
+.r1 .vr-wrap { padding-bottom: 32px; }
+.r1 .vr-actions { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -32,9 +32,16 @@ describe('V1 deck (approved design port)', () => {
     const html = renderToString(
       <GameView game={g} viewer={g.activePlayer} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
-    for (const s of ['table v1', 'YOUR HAND', 'lo-hand', 'hand-tile', 'End turn · draw', 'lo-consistency logpanel', 'lo-panel-title', 'lo-log-line', 'CAPTAINS', 'SYSTEMS', 'Sun Fury', 'Your command', 'lo-hud hudstrip', 'lo-nav-shell']) {
+    for (const s of ['table v1', 'YOUR HAND', 'lo-hand', 'hand-tile', 'End turn · draw', 'lo-consistency logpanel', 'lo-panel-title', 'lo-log-line', 'CAPTAINS', 'Sun Fury', 'Your command', 'lo-hud hudstrip', 'lo-nav-shell']) {
       expect(html).toContain(s);
     }
+    // R1-A01: the duplicated sidebar systems panel and the floating corner
+    // reference pair are gone (HUD carries the public metrics; header owns the
+    // D-023 reference controls; the Sun Fury depth rule lives in the HUD tip).
+    expect(html).not.toContain('SYSTEMS');
+    expect(html).not.toContain('statgrid');
+    expect(html).not.toContain('cornerctl');
+    expect(html).toContain('About Sun Fury');
     expect(html).toContain('LO-CAPT-EARTH-AVATAR-V1.webp'); // fleet captain avatar in the rail
     expect(html).toContain('<svg'); // approved glyphs inline
     // Master 036 Stage 2: Hand 18 rail + Inspection 19 replaced the QA-G-013 stand-in
@@ -52,10 +59,10 @@ describe('V1 deck (approved design port)', () => {
     const html = renderToString(
       <GameView game={g} viewer={other} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
-    expect(html).toContain('SCENARIO');
+    expect(html).toContain('STANDBY'); // R1-A05: compact truthful waiting card
     expect(html).toContain('is plotting a course');
-    expect(html).toContain('bigcard detail scenario'); // QA-G-013: the waiting scenario is a big card
-    expect(html).not.toContain('YOUR HAND');
+    expect(html).not.toContain('bigslot'); // ghost slots removed (QA-V-084)
+    expect(html).not.toContain('YOUR HAND'); // hand hidden for the waiting captain
   });
 
   it('renders the reaction window in the approved frame', () => {
@@ -244,14 +251,44 @@ describe('R1 stable gameplay shell (contract gates A01–A08)', () => {
     expect(html).not.toContain('actionbar'); // the in-panel actionbar is gone
   });
 
-  it('waiting captain: dock disabled, scenario panel intact, no hand rail', () => {
+  it('R1-A04: hand and inspection mount as the replacement-view swap', () => {
+    const { g } = gameWithAttack();
+    const html = renderToString(
+      <GameView game={g} viewer={g.activePlayer} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
+    );
+    expect(html).toContain('lo-swap');
+    expect(html).toContain('data-pane="hand"');
+    expect(html).toContain('data-pane="inspect"');
+    expect(html).toContain('data-show="hand"'); // default: the hand is visible
+    expect(html).toMatch(/data-pane="inspect" hidden=""/); // inspect pane starts hidden (SSR boolean attr)
+    // both panes stay mounted so rail scroll state survives the round trip
+    expect(html).toContain('Your authorized hand');
+  });
+
+  it('R1-A05: no unrelated waiting panel during a reaction window', () => {
+    const { g, atk } = gameWithAttack();
+    const target = (g.activePlayer + 1) % g.players.length;
+    const res = applyCommand(g, { type: 'PLAY', player: g.activePlayer, cards: [atk], target });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const html = renderToString(
+      <GameView game={res.state} viewer={target} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
+    );
+    expect(html).toContain('REACTION WINDOW');
+    expect(html).toContain('The active decision is open below.'); // truthful status, no invented activity
+    expect(html).not.toContain('is plotting a course'); // the waiting scenario text must not show mid-reaction
+    expect(html).not.toContain('STANDBY');
+  });
+
+  it('waiting captain: dock disabled, compact standby card, no hand rail', () => {
     const { g } = gameWithAttack();
     const other = (g.activePlayer + 1) % g.players.length;
     const html = renderToString(
       <GameView game={g} viewer={other} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
     expect(html).toContain('data-phase="waiting"');
-    expect(html).toContain('SCENARIO'); // reference waiting behavior: scenario stays visible
+    expect(html).toContain('STANDBY'); // R1-A05: compact truthful waiting card
+    expect(html).not.toContain('bigslot'); // ghost slots removed
     expect(html).not.toContain('YOUR HAND'); // hand hidden for the waiting captain
     expect(html).toMatch(/data-dock="end" disabled/); // End action visible but disabled while waiting
   });

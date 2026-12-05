@@ -328,13 +328,27 @@ export function HandoffGate({ game, player, onDone }: { game: ClientGame; player
 }
 
 /** Master anchors: jump the viewport to the flight log while the modal stays put.
-    R1 shell exception (contracts/r1-stable-gameplay-shell.json): the shell is a
-    viewport-locked grid whose root must never be program-scrolled — the log is
-    a contained, always-docked row there — so the document anchor is skipped. */
+    R1 shell (contracts/r1-stable-gameplay-shell.json + D-053 audit): the shell is
+    a viewport-locked grid, so there is no document anchor to jump — but the log
+    is a real, always-mounted workspace section. The control therefore (1) asks
+    the shell to reveal the log section (on ≤1023px the tabs may be showing the
+    hand or captains), (2) scrolls the log's own container to the newest entry
+    and (3) moves focus to the log scroller. The legacy document scroll is kept
+    for the pre-R1 fallback. */
 const scrollToLog = () => {
   if (typeof document === 'undefined') return;
-  if (document.querySelector('.r1 .logpanel')) return;
-  document.querySelector('.logpanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const r1panel = document.querySelector<HTMLElement>('.r1 .logpanel');
+  if (!r1panel) {
+    document.querySelector('.logpanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  document.dispatchEvent(new CustomEvent('lo:workspace', { detail: 'log' }));
+  const scroller = r1panel.querySelector<HTMLElement>('.lo-log-scroll');
+  if (scroller) {
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+    scroller.focus({ preventScroll: true });
+  }
+  r1panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
 
 const reasonText = (r: string): string => ({
@@ -360,20 +374,28 @@ export function LogFeed({ game, viewer }: { game: ClientGame; viewer?: number })
   const reader = useRef<number>(v);
   const following = useRef(true);
   const pinGuard = useRef(0);
+  const pinnedTo = useRef(-1); // the scrollTop our last pin was aiming at
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const atBottom = () => el.scrollHeight - el.scrollTop - el.clientHeight < 48;
     const onScroll = () => {
       // A pin we issued ourselves must not be read as "the reader moved".
       // One scrollTo can emit SEVERAL scroll events (animation frames, anchor
       // adjustments); a single-shot flag would let the second one be misread
       // as a mid-flight user scroll (gap ≥48 → following=false forever), which
-      // is exactly the "pinned at 60, dead by 150" flake. A 250ms window after
-      // a pin absorbs every event the pin itself produces; a genuine user
-      // scroll still lands outside it (tests and humans never scroll within
-      // 250ms of an append).
-      if (performance.now() < pinGuard.current) return;
-      following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+      // is exactly the "pinned at 60, dead by 150" flake. The 250ms window
+      // absorbs every event the pin itself produces — identified by matching
+      // the offset the pin aimed at. A GENUINE user wheel/touch during the
+      // window lands at a different offset and is honored immediately (A03:
+      // never swallow a real scroll just because an append just happened).
+      if (performance.now() < pinGuard.current) {
+        if (pinnedTo.current < 0 || Math.abs(el.scrollTop - pinnedTo.current) > 4) {
+          following.current = atBottom();
+        }
+        return;
+      }
+      following.current = atBottom();
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
@@ -389,12 +411,17 @@ export function LogFeed({ game, viewer }: { game: ClientGame; viewer?: number })
     // races). Only a REAL user scroll (the listener above) may clear it.
     // Hotseat handoff: when command passes to another captain the READER
     // changes — their authorized view is filtered differently, so the previous
-    // reader's offset is meaningless mid-log; snap the new reader to the
-    // newest events. A reader who deliberately scrolled back keeps their
-    // position — history browsing is never yanked (PT feedback 2026-10-25).
+    // reader's offset is meaningless mid-log; the new reader EXPLICITLY starts
+    // following (the flag is reset here, not left stale by the previous
+    // reader's browsing) and is pinned to the newest events. A reader who
+    // deliberately scrolled back keeps their position — history browsing is
+    // never yanked by unrelated interface-state changes (PT feedback
+    // 2026-10-25): only a reader CHANGE resets, never a phase/tab/panel flip.
     const readerChanged = reader.current !== v;
     reader.current = v;
+    if (readerChanged) following.current = true;
     if (following.current || readerChanged) {
+      pinnedTo.current = el.scrollHeight - el.clientHeight;
       pinGuard.current = performance.now() + 250;
       el.scrollTo({ top: el.scrollHeight });
     }
@@ -404,8 +431,9 @@ export function LogFeed({ game, viewer }: { game: ClientGame; viewer?: number })
       <h2 className="lo-panel-title">Flight log<span className="lo-meta">{visible.length} events · full history</span></h2>
       {/* R1 stable shell: this inner div is the log's own scroll container — the
           panel column caps it, never the document. The reader-position and
-          near-bottom autoscroll logic below is unchanged. */}
-      <div ref={ref} className="lo-log-scroll">
+          near-bottom autoscroll logic below is unchanged. tabIndex=-1 makes it
+          a legal programmatic focus target for the Flight-log controls. */}
+      <div ref={ref} className="lo-log-scroll" tabIndex={-1} aria-live="polite" aria-relevant="additions">
         {feed.map((line, i) => (
           line.startsWith('☀️') || line.startsWith('💥') || line.startsWith('🏆')
             ? <p key={i} className="lo-log-line"><strong className="lo-log-emphasis">{line}</strong></p>

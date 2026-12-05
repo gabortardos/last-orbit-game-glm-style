@@ -238,8 +238,8 @@ describe('Master 036 Stage 2 — GameView mounts the adapters (SSR smoke)', () =
     const html = ssr(
       <GameView game={g} viewer={other} humans={[0, 1, 2]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
-    expect(html).toContain('SCENARIO');
-    expect(html).toContain('bigcard detail scenario');
+    expect(html).toContain('STANDBY'); // R1-A05: compact truthful waiting card
+    expect(html).toContain('waitcard');
     expect(html).not.toContain('Your authorized hand');
   });
 });

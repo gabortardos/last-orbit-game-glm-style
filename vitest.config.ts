@@ -4,6 +4,6 @@ import { defineConfig } from 'vitest/config';
 // out of the vitest unit run (`npm test`), which stays engine/UI-unit scoped.
 export default defineConfig({
   test: {
-    exclude: ['**/node_modules/**', '**/dist/**', '**/coverage/**', 'e2e/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/coverage/**', 'e2e/**', 'tools/**'],
   },
 });

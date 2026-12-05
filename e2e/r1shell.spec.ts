@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { clearTurnOverlays, endTurn, passReactionIfAny, readShell, resolveChoiceIfAny, resolveRuptureIfAny, startPassAndPlay, startSolo, waitForMyTurn } from './r1helpers';
 
 
 
@@ -23,177 +24,6 @@ import { expect, test, type Page } from '@playwright/test';
  * Screenshots: e2e/.evidence/r1-*.png (gitignored private evidence).
  */
 
-/** Load the menu with the first-visit briefing gate dismissed (menu.spec ritual). */
-async function loadMenu(page: Page) {
-  await page.addInitScript(() => {
-    try { localStorage.setItem('lastorbit-briefed', '1'); } catch { /* private mode */ }
-  });
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/', { waitUntil: 'domcontentloaded' }); // production preview per playwright.config webServer
-  await page.waitForSelector('.v1.hero');
-}
-
-async function startSolo(page: Page) {
-  await loadMenu(page);
-  await page.getByRole('button', { name: /Solo vs AI/ }).click();
-  await page.waitForSelector('.v1.setup');
-  await page.getByRole('button', { name: /Begin the Rally/ }).click(); // classic fleets default
-  await page.waitForSelector('.table.r1');
-}
-
-async function startPassAndPlay(page: Page, seats: number) {
-  await loadMenu(page);
-  await page.getByRole('button', { name: /Pass-and-play/ }).click();
-  await page.waitForSelector('.v1.setup');
-  await page.locator('select').first().selectOption(String(seats));
-  for (const cb of await page.locator('input[type="checkbox"]').all()) {
-    if (await cb.isChecked()) await cb.uncheck(); // classic deck — storms stay the only modal choice
-  }
-  await page.getByRole('button', { name: /Begin the Rally/ }).click();
-  await page.waitForSelector('.table.r1');
-}
-
-/** Both turn-overlay buttons may stack; dismiss whichever is on top until clear. */
-async function clearTurnOverlays(page: Page) {
-  for (let i = 0; i < 6; i++) {
-    const reveal = page.getByRole('button', { name: 'Got it · hide' }).first();
-    const gate = page.getByRole('button', { name: 'Ready · show my screen' });
-    const revealUp = await reveal.isVisible().catch(() => false);
-    const gateUp = await gate.isVisible().catch(() => false);
-    if (!revealUp && !gateUp) return;
-    if (revealUp) await reveal.click({ timeout: 2500 }).catch(() => {});
-    if (gateUp) await gate.click({ timeout: 2500 }).catch(() => {});
-  }
-}
-
-/**
- * Any blocking decision modal. Families (Modals in Overlays.tsx):
- *  - give/storm: .lo-overlays + .ov-card ("Select one …" button) + .ov-confirm
- *  - snag:       .lo-discard + .dc-step "One more …" steppers + .dc-confirm
- *  - reinsert:   .lo-rupture — the default slider position is the deepest legal
- *                one, so confirming without touching it is always legal.
- * Selection is provisional; the confirm click is the only game action.
- */
-async function resolveChoiceIfAny(page: Page) {
-  const ov = page.locator('.lo-overlays:has(.ov-confirm)').first();
-  if (await ov.isVisible().catch(() => false)) {
-    for (let i = 0; i < 5; i++) {
-      const confirm = ov.locator('.ov-confirm');
-      if (await confirm.isEnabled().catch(() => false)) break;
-      const card = ov.locator('.ov-card:not([data-selected="true"])').first();
-      if (!(await card.isVisible().catch(() => false))) break;
-      const sel = card.locator('button[aria-label^="Select one"]').first();
-      await (await sel.isVisible().catch(() => false) ? sel : card).click({ timeout: 1200 }).catch(() => {});
-    }
-    await ov.locator('.ov-confirm').click({ timeout: 2000 }).catch(() => {});
-    return;
-  }
-  const snag = page.locator('.lo-discard[data-kind="snag_discard"]');
-  if (await snag.isVisible().catch(() => false)) {
-    for (let i = 0; i < 6; i++) {
-      const confirm = snag.locator('.dc-confirm');
-      if (await confirm.isEnabled().catch(() => false)) break;
-      const plus = snag.locator('button[aria-label^="One more"]:not([disabled])').first();
-      if (!(await plus.isVisible().catch(() => false))) break;
-      await plus.click({ timeout: 1200 }).catch(() => {});
-    }
-    await snag.locator('.dc-confirm').click({ timeout: 2000 }).catch(() => {});
-  }
-}
-
-/** Contained rupture: reinsert at the default (deepest legal) position. */
-async function resolveRuptureIfAny(page: Page) {
-  const btn = page.getByRole('button', { name: /Reinsert & end turn/ });
-  if (await btn.isVisible().catch(() => false)) {
-    await btn.click({ timeout: 2000 }).catch(() => {});
-  }
-}
-
-/** Live reaction window: stand the local captain down so the race resumes. */
-async function passReactionIfAny(page: Page) {
-  const pass = page.locator('.lo-reaction [data-action="PASS"]').first();
-  if (await pass.isVisible().catch(() => false)) {
-    await pass.click({ timeout: 2500 }).catch(() => {});
-  }
-}
-
-/** First active captain is seed-picked (engine.ts startPick) — wait out the
- *  opening bots. The opening can also deal the human a blocking choice (an
- *  early 🧲 Tractor Snag discard pops before our first command phase), so
- *  absorb blockers while waiting; a passive enabled-wait would stall forever. */
-async function waitForMyTurn(page: Page) {
-  for (let i = 0; i < 60; i++) {
-    await resolveChoiceIfAny(page);
-    await resolveRuptureIfAny(page);
-    await passReactionIfAny(page);
-    await clearTurnOverlays(page);
-    const ours = await page.locator('[data-dock="end"]:not([disabled])').isVisible().catch(() => false);
-    if (ours) {
-      await expect(page.locator('[data-dock="end"]')).toBeEnabled({ timeout: 5_000 });
-      return;
-    }
-    await page.waitForTimeout(400);
-  }
-  throw new Error('dock never became ours — opening blockers never resolved');
-}
-
-/**
- * End the human captain's turn and absorb every race along the way:
- *  - the starting player is seed-picked (engine.ts startPick), so the dock may
- *    legitimately stay disabled through the opening AI/waiting sequence;
- *  - pass-and-play shows the handoff gate even before turn one, and each ended
- *    turn can stack a draw-reveal / next-captain gate over the dock;
- *  - storm/snag/reinsert/give choices and live reaction windows block the dock
- *    until resolved (PASS stands down; ov-confirm closes the choice family);
- *  - a gate that renders between the clear and the click would otherwise fail
- *    the hit-test. So: resolve → clear → click, retried until the dock takes it.
- */
-async function endTurn(page: Page) {
-  for (let i = 0; i < 15; i++) {
-    await resolveChoiceIfAny(page);
-    await resolveRuptureIfAny(page);
-    await passReactionIfAny(page);
-    await clearTurnOverlays(page);
-    try {
-      await page.locator('[data-dock="end"]:not([disabled])').click({ timeout: 2500 });
-      return;
-    } catch { /* turn not ours yet, or an overlay raced the hit-test */ }
-  }
-  throw new Error('dock End action never became clickable');
-}
-
-async function readShell(page: Page) {
-  return page.evaluate(() => {
-    const box = (el: Element | null) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
-    };
-    const d = document.documentElement;
-    const table = document.querySelector('.table.r1');
-    const log = document.querySelector('.logpanel .lo-log-scroll') as HTMLElement | null;
-    const meta = document.querySelector('.logpanel .lo-meta')?.textContent ?? '';
-    return {
-      phase: table?.getAttribute('data-phase') ?? null,
-      tab: table?.getAttribute('data-tab') ?? null,
-      docH: Math.max(d.scrollHeight, d.offsetHeight),
-      docW: Math.max(d.scrollWidth, d.offsetWidth),
-      vw: window.innerWidth,
-      vh: window.innerHeight,
-      header: box(document.querySelector('.lo-nav-shell')),
-      dock: box(document.querySelector('.lo-dock')),
-      end: box(document.querySelector('[data-dock="end"]')),
-      endDisabled: (document.querySelector('[data-dock="end"]') as HTMLButtonElement | null)?.disabled ?? true,
-      log: box(log),
-      logTop: log?.scrollTop ?? 0,
-      logSH: log?.scrollHeight ?? 0,
-      logCH: log?.clientHeight ?? 0,
-      events: Number(meta.match(/\d+/)?.[0] ?? 0),
-      tile: box(document.querySelector('.lo-hand .hand-tile')),
-      face: box(document.querySelector('.lo-hand .hand-face')),
-    };
-  });
-}
 
 test.describe('R1 stable gameplay shell', () => {
   test.describe('A01/A05/A06 — locked shell geometry @ 1440×900', () => {
@@ -360,7 +190,7 @@ test.describe('R1 stable gameplay shell', () => {
       await startPassAndPlay(page, 2);
       await clearTurnOverlays(page);
       const sizes = [
-        { w: 1440, h: 900 }, { w: 1280, h: 800 }, { w: 1024, h: 768 }, { w: 880, h: 840 },
+        { w: 1440, h: 900 }, { w: 1280, h: 800 }, { w: 1280, h: 720 }, { w: 2560, h: 1440 }, { w: 1024, h: 768 }, { w: 880, h: 840 }, { w: 880, h: 620 },
         { w: 540, h: 720 }, { w: 390, h: 844 }, { w: 844, h: 390 }, { w: 640, h: 360 }, { w: 320, h: 568 },
       ];
       for (const { w, h } of sizes) {

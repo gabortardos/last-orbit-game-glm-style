@@ -140,6 +140,24 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   // R1 shell: every command handoff snaps the mobile workspace back to Action
   // (≥1024px shows all sections, so this only matters below the tab breakpoint).
   useEffect(() => { setTab('hand'); }, [viewer, myTurn]);
+  // R1-A05 regression fix (D-053 audit): the reaction/rupture screens' Flight-log
+  // controls used to no-op inside the R1 shell. They now request the workspace
+  // switch through this event and the docked log is scrolled to the newest
+  // entry — see scrollToLog in Overlays.tsx.
+  useEffect(() => {
+    const onWorkspace = (e: Event) => {
+      const d = (e as CustomEvent<string>).detail;
+      if (d === 'hand' || d === 'captains' || d === 'log') setTab(d);
+    };
+    document.addEventListener('lo:workspace', onWorkspace);
+    return () => document.removeEventListener('lo:workspace', onWorkspace);
+  }, []);
+  // R1-A04 scroll-state lifecycle: a new command phase (draw/viewer change)
+  // restores the meaningful default — the plain hand view, no stale picker.
+  useEffect(() => { setSelected(null); setChoosing(null); setBashKind(null); }, [game.turnCount, viewer, myTurn]);
+  const handPaneRef = useRef<HTMLDivElement | null>(null);
+  const inspectPaneRef = useRef<HTMLDivElement | null>(null);
+  const prevSel = useRef<CardKind | null>(null);
   const rupturesLeft = game.config.playerCount - 1 - game.rupturesOutOfGame;
   const aliveOthers = game.players.filter((p) => p.alive && p.id !== me.id);
   const salvageOptions = [...new Set(game.discard.filter((c) => c !== 'rupture' && c !== 'containment'))];
@@ -147,6 +165,19 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const sel = selected && me.hand.includes(selected) ? selected : null;
   const selInfo = sel ? CARD_INFO[sel] : null;
   const selN = sel ? me.hand.filter((c) => c === sel).length : 0;
+  // R1-A04: opening inspection lands on the detail view with the Back action
+  // focused (full artwork + rules + actions visible without scrolling); going
+  // back restores focus to the exact tile the reader was inspecting.
+  useEffect(() => {
+    if (sel && selInfo) {
+      inspectPaneRef.current?.querySelector<HTMLElement>('[data-inspect-back]')?.focus({ preventScroll: true });
+      const panel = inspectPaneRef.current?.closest('.panel');
+      if (panel) panel.scrollTop = 0;
+    } else if (prevSel.current) {
+      handPaneRef.current?.querySelector<HTMLElement>(`[data-card-id='${prevSel.current}']`)?.focus({ preventScroll: true });
+    }
+    prevSel.current = sel;
+  }, [sel, selInfo]);
 
   const play = (cards: CardKind[], target?: number, salvageKind?: CardKind) => {
     dispatch({ type: 'PLAY', player: viewer, cards, target, salvageKind });
@@ -235,7 +266,17 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           {game.config.modules.sunFury && (
             <div className="metric">
               <Glyph id="sun-fury" label="Sun Fury" />
-              <div><span className="value">{game.sunFury}/5</span><span className="label">Sun Fury</span><span className="pips">{pips}</span></div>
+              <div>
+                <span className="value">{game.sunFury}/5</span><span className="label">Sun Fury</span><span className="pips">{pips}</span>
+                {/* R1-A01: the rail's duplicated systems panel is gone; the unique useful
+                    information it carried (the depth rule) survives exactly once here as
+                    the authorized Help 28 tip next to the public metric. */}
+                <HelpTip
+                  title="About Sun Fury"
+                  body="Every contained ☀️ enrages the Sun. From Fury 2 a contained ☀️ must go back within the top 15 cards (Fury 3 → 10, 4 → 7, 5 → 5). Spent fury is public."
+                  label="About Sun Fury"
+                />
+              </div>
             </div>
           )}
           {game.timer && <div className="metric timercell"><TimerBadge game={game} viewer={viewer} hud /></div>}
@@ -294,24 +335,6 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
               ))}
             </div>
           </section>
-          <section className="panel">
-            <div className="panelhead"><span>SYSTEMS</span><span className="small">PUBLIC INFO</span></div>
-            <div className="body">
-              <div className="statgrid">
-                <div className="statbox"><Glyph id="deck" label="" /><b>{deckSize(game)}</b><span>DECK</span></div>
-                <div className="statbox"><Glyph id="discard" label="" /><b>{game.discard.length}</b><span>DISCARD</span></div>
-                <div className="statbox"><Glyph id="rupture" label="" /><b>{rupturesLeft}</b><span>RUPTURES LEFT</span></div>
-                <div className="statbox"><Glyph id={game.direction === 1 ? 'forward' : 'back'} label="" /><b>{game.direction === 1 ? '↻' : '↺'}</b><span>DIRECTION</span></div>
-              </div>
-              {game.config.modules.sunFury && (
-                <div className="furybox">
-                  <strong>SUN FURY {game.sunFury}/5</strong>
-                  <div className="pips">{pips}</div>
-                  <p className="note">Every contained ☀️ enrages the Sun. From Fury 2 a contained ☀️ must go back within the top 15 cards (Fury 3 → 10, 4 → 7, 5 → 5).</p>
-                </div>
-              )}
-            </div>
-          </section>
         </aside>
 
         <main className="main">
@@ -319,37 +342,55 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
             <section className="panel">
               <div className="panelhead"><span>YOUR HAND</span><span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span></div>
 
-              {/* Master 036 Hand 18 (Stage 2, INTEGRATION.md step 5): the authorized card
-                  rail — stable keys, browse controls, roving focus — replaces the QA-G-013
-                  hand stand-in. Same engine commands as before; only presentation changed. */}
-              <Hand hand={me.hand} selected={sel} onSelect={(id) => { setSelected(id); setChoosing(null); }} />
-
-              {/* Master 036 Inspection 19: full card face + rules + command options, fed
-                  by commandActions/commandPicker view models that dispatch the identical
-                  PLAY/END_TURN_DRAW commands the previous big viewer did. Engine feedback
-                  (rejected command reasons) renders in the master's .inspect-status slot. */}
-              {sel && selInfo && (
-                <Inspection
-                  card={{ id: sel, name: selInfo.name, category: CATEGORY[sel], blurb: selInfo.blurb, src: CARD_FACE[sel], timing: timingOf(sel) }}
-                  count={selN}
-                  actions={commandActions(sel, selN, salvageOptions.length)}
-                  picker={commandPicker(choosing, { salvageOptions, targets: aliveOthers.map((p) => ({ id: p.id, name: p.name, handCount: handSize(game, p.id) })) })}
-                  status={error}
-                  onBack={() => { setSelected(null); setChoosing(null); }}
-                  onAction={(id) => {
-                    if (id === 'scrap') play([sel]);
-                    else if (id === 'pair') setChoosing([sel, sel]);
-                    else if (id === 'salvage-open') setChoosing(['salvage']);
-                    else if (id === 'target-open') setChoosing([sel]);
-                    else play([sel]);
-                  }}
-                  onChoose={(id) => {
-                    if (choosing && choosing.length === 1 && choosing[0] === 'salvage') play(['salvage'], undefined, id as CardKind);
-                    else if (choosing) play(choosing, Number(id));
-                  }}
-                  onCancel={() => setChoosing(null)}
-                />
-              )}
+              {/* R1-A04: hand and inspection are an INTENTIONAL REPLACEMENT VIEW inside
+                  the center workspace (the stacked variant cropped card tops under the
+                  owner's screenshots). Both stay mounted in the same grid cell so the
+                  rail's browse position and DOM state survive the round trip; the
+                  hidden pane is visibility:none + inert (focus-proof, scroll-keeping).
+                  Lifecycle effects above own focus/scroll on every transition. */}
+              <div className="lo-swap" data-show={sel && selInfo ? 'inspect' : 'hand'}>
+                <div
+                  data-pane="hand"
+                  ref={(el) => { handPaneRef.current = el; if (el) el.inert = !!(sel && selInfo); }}
+                >
+                  {/* Master 036 Hand 18 (Stage 2, INTEGRATION.md step 5): the authorized card
+                      rail — stable keys, browse controls, roving focus. Same engine commands
+                      as before; only presentation changed. */}
+                  <Hand hand={me.hand} selected={sel} onSelect={(id) => { setSelected(id); setChoosing(null); }} />
+                </div>
+                <div
+                  data-pane="inspect"
+                  hidden={!sel || !selInfo}
+                  ref={(el) => { inspectPaneRef.current = el; if (el) el.inert = !(sel && selInfo); }}
+                >
+                  {/* Master 036 Inspection 19: full card face + rules + command options, fed
+                      by commandActions/commandPicker view models that dispatch the identical
+                      PLAY/END_TURN_DRAW commands the previous big viewer did. Engine feedback
+                      (rejected command reasons) renders in the master's .inspect-status slot. */}
+                  {sel && selInfo && (
+                    <Inspection
+                      card={{ id: sel, name: selInfo.name, category: CATEGORY[sel], blurb: selInfo.blurb, src: CARD_FACE[sel], timing: timingOf(sel) }}
+                      count={selN}
+                      actions={commandActions(sel, selN, salvageOptions.length)}
+                      picker={commandPicker(choosing, { salvageOptions, targets: aliveOthers.map((p) => ({ id: p.id, name: p.name, handCount: handSize(game, p.id) })) })}
+                      status={error}
+                      onBack={() => { setSelected(null); setChoosing(null); }}
+                      onAction={(id) => {
+                        if (id === 'scrap') play([sel]);
+                        else if (id === 'pair') setChoosing([sel, sel]);
+                        else if (id === 'salvage-open') setChoosing(['salvage']);
+                        else if (id === 'target-open') setChoosing([sel]);
+                        else play([sel]);
+                      }}
+                      onChoose={(id) => {
+                        if (choosing && choosing.length === 1 && choosing[0] === 'salvage') play(['salvage'], undefined, id as CardKind);
+                        else if (choosing) play(choosing, Number(id));
+                      }}
+                      onCancel={() => setChoosing(null)}
+                    />
+                  )}
+                </div>
+              </div>
 
 
               {/* D-031 ♂ Mars: once-per-match free grab from the discard pile, opened as a
@@ -434,17 +475,36 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
             </section>
           )}
 
-          {!myTurn && (
+          {!myTurn && headerCtx !== 'reaction' && (
+            /* R1-A05 waiting state: the old oversized SCENARIO panel (big card + two
+               ghost slots) is gone. One compact, truthful current-captain card —
+               nothing invented — lets the approved solar-system background carry
+               the freed vertical space (phase-gated scenic gap in r1-shell.css). */
             <section className="panel">
-              <div className="panelhead"><span>SCENARIO</span><span className="small">THE GRAND SOLAR RALLY</span></div>
-              <div className="bigslots waiting">
-                <article className="bigcard detail scenario">
-                  <div className="dethead"><Glyph id="rupture" label="" /><div><small>Turn {game.turnCount} · {game.direction === 1 ? 'clockwise ↻' : 'counter-clockwise ↺'}</small><h2>{active.name} is plotting a course…</h2></div></div>
-                  <p className="copy">The living solar system behind the table is the race. Play your hand, outwit the other captains — be the last flagship still flying.</p>
+              <div className="panelhead"><span>STANDBY</span><span className="small">THE GRAND SOLAR RALLY</span></div>
+              <div className="waitcard">
+                {active.faction && <img className="waitcard-avatar" src={CAPTAIN_AVATAR[active.faction]} alt="" loading="lazy" />}
+                <div className="waitcard-copy">
+                  <small>Turn {game.turnCount} · {game.direction === 1 ? 'clockwise ↻' : 'counter-clockwise ↺'}</small>
+                  <h2>{active.name} is plotting a course…</h2>
+                  <p>Be the last flagship still flying. Public activity appears in the flight log.</p>
                   <div className="actions"><TimerBadge game={game} viewer={viewer} /></div>
-                </article>
-                <div className="bigslot ghost" aria-hidden="true" />
-                <div className="bigslot ghost" aria-hidden="true" />
+                </div>
+              </div>
+            </section>
+          )}
+
+          {!myTurn && headerCtx === 'reaction' && (
+            /* R1-A05/V04: while a response is required there is NO unrelated waiting
+               panel — the reaction window below carries the decision. This compact,
+               truthful status keeps the center column from collapsing to zero. */
+            <section className="panel">
+              <div className="panelhead"><span>REACTION WINDOW</span><span className="small">RESPONSE REQUIRED</span></div>
+              <div className="waitcard">
+                <div className="waitcard-copy">
+                  <h2>The active decision is open below.</h2>
+                  <p>Your hand, the captains and the flight log stay reachable while the window is open.</p>
+                </div>
               </div>
             </section>
           )}
@@ -473,13 +533,11 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
 
       <Modals game={game} dispatch={dispatch} report={report} onNewGame={onNewGame} viewer={viewer} humans={humans} remote={remote} />
 
-      {/* D-023: the Reference stays reachable above every window, even mid-reaction —
-          the native <dialog> renders in the top layer. A15 focus-return: closeRef hands
-          focus back to whichever authorized trigger opened it (header or cornerctl). */}
-      <div className="cornerctl">
-        <button className="ghost" onClick={() => openRef('codex')}><Glyph id="civilizations" label="Civilizations" /></button>
-        <button className="ghost" onClick={() => openRef('briefing')}><Glyph id="help" label="Help" /></button>
-      </div>
+      {/* R1-A01: the floating corner reference pair is GONE — it duplicated the
+          header's Briefing/Civilizations buttons and its fixed box caused hit-test
+          problems (D-052). D-023 accessibility is preserved: the header controls are
+          stable row 1 and the Reference <dialog> still opens in the top layer above
+          every window, including mid-reaction (openRef/closeRef unchanged). */}
       <Reference model={refModel} assets={referenceAsset} onClose={closeRef} />
       {/* Master036 Stage 8: scene & motion preferences — real, persisted settings
           (motion-contract; reveal-contract recommendedDefault OFF). A15: closeScene

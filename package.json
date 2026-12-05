@@ -11,13 +11,14 @@
   "scripts": {
     "dev": "npm run dev -w apps/hotseat",
     "build": "npm run build -w apps/hotseat",
-    "test": "vitest run --pool=threads",
+    "test": "vitest run --pool=threads && node --test tools/validate-completion.test.mjs",
     "test:watch": "vitest --pool=threads",
     "typecheck": "tsc -p packages/game-core --noEmit && tsc -p apps/hotseat --noEmit && tsc -p apps/server --noEmit",
     "dev:server": "npm run dev -w apps/server",
     "server": "npm run start -w apps/server",
     "sim": "tsx sim/run-sim.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "verify:completion": "node tools/validate-completion.mjs contracts/r1-stable-gameplay-shell.json"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

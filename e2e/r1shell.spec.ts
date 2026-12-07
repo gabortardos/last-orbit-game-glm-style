@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clearTurnOverlays, endTurn, passReactionIfAny, readShell, resolveChoiceIfAny, resolveRuptureIfAny, startPassAndPlay, startSolo, waitForMyTurn } from './r1helpers';
+import { clearTurnOverlays, endTurn, passReactionIfAny, readShell, resolveChoiceIfAny, resolveRuptureIfAny, startPassAndPlay, startSolo, waitForMyTurn, waitForPhase } from './r1helpers';
 
 
 
@@ -147,6 +147,15 @@ test.describe('R1 stable gameplay shell', () => {
             }
             try { await endTurn(page); } catch { /* transient gate race — next tick */ }
             await page.waitForTimeout(250);
+            // The pin runs in a passive effect AFTER paint, so every append has a
+            // brief pre-pin window; a fixed-delay sample can land inside it again
+            // and again under a fully parallel run (full run 1: 25s timeout at the
+            // 150 mark; failure artifacts were lost before inspection, so the
+            // pre-pin sampling is the leading hypothesis, not a proven cause —
+            // the isolated + full re-runs decide). Frame-synchronize the sample:
+            // two animation frames guarantee the committed effects flushed. The
+            // pinned criterion itself is unchanged.
+            await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
             const s = await readShell(page);
             g = s;
             return (s.logTop + s.logCH) - (s.logSH - 64);
@@ -172,7 +181,7 @@ test.describe('R1 stable gameplay shell', () => {
       const command = await readShell(page);
       expect(command.endDisabled).toBe(false);
       await page.locator('[data-dock="end"]').click();
-      await page.waitForSelector('.table.r1[data-phase="waiting"]', { timeout: 10_000 });
+      await waitForPhase(page, 'waiting', 10_000);
       const waiting = await readShell(page);
       expect(waiting.endDisabled, 'End action disabled while another captain commands').toBe(true);
       expect(waiting.header!.top, 'header stays put').toBeCloseTo(command.header!.top, 0);

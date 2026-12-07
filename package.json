@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "npm run dev -w apps/hotseat",
     "build": "npm run build -w apps/hotseat",
-    "test": "vitest run --pool=threads && node --test tools/validate-completion.test.mjs",
+    "test": "vitest run --pool=threads && node --test tools/validate-completion.test.mjs && node tools/check-assets.mjs",
     "test:watch": "vitest --pool=threads",
     "typecheck": "tsc -p packages/game-core --noEmit && tsc -p apps/hotseat --noEmit && tsc -p apps/server --noEmit",
     "dev:server": "npm run dev -w apps/server",

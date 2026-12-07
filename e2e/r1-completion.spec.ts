@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   boxOf, clearTurnOverlays, endTurn, loadLogFixture, passReactionIfAny,
   readFixtureChrome, readShell, resolveChoiceIfAny, resolveRuptureIfAny,
-  startPassAndPlay, startSolo, waitForMyTurn,
+  startPassAndPlay, startSolo, waitForMyTurn, waitForPhase,
 } from './r1helpers';
 
 /**
@@ -51,6 +51,7 @@ test.describe('R1-A01 — coherent single source of truth', () => {
   });
 
   test('HUD keeps its width while the top-discard name changes (no geometry pump)', async ({ page }) => {
+    test.setTimeout(120_000); // full startSolo + turn cycling needs more than the 45s default under load
     await startSolo(page);
     await waitForMyTurn(page);
     const hud = () => page.evaluate(() => {
@@ -139,7 +140,7 @@ test.describe('R1-A02 — phase-aware scenic budget, workspace dominance', () =>
     expect(last620!.y + last620!.height, '880x620: tile reachable via the panel scroll (nothing clipped)').toBeLessThanOrEqual(panel620!.bottom + 1);
     await page.setViewportSize({ width: 1280, height: 800 });
     await endTurn(page);
-    await page.waitForSelector('.table.r1[data-phase="waiting"]', { timeout: 15_000 });
+    await waitForPhase(page, 'waiting');
     expect(await sceneH(), 'waiting phase: scenic gap grows but stays bounded (≤165px)').toBeLessThanOrEqual(165);
     expect(await page.evaluate(() => document.documentElement.scrollHeight), 'shell still viewport-locked in waiting phase').toBeLessThanOrEqual(800 + 2);
     await waitForMyTurn(page);
@@ -338,7 +339,7 @@ test.describe('R1-A05 — waiting truthfulness + live reaction workspace', () =>
     await startSolo(page);
     await waitForMyTurn(page);
     await endTurn(page);
-    await page.waitForSelector('.table.r1[data-phase="waiting"]', { timeout: 15_000 });
+    await waitForPhase(page, 'waiting');
     expect(await page.locator('.bigslot').count(), 'no oversized scenario panel / ghost slots while waiting').toBe(0);
     const card = await boxOf(page, '.waitcard');
     expect(card, 'compact waitcard rendered with the real captain').not.toBeNull();
@@ -451,6 +452,13 @@ test.describe('R1-A05b — live 🧲 snag decision containment', () => {
     const snag = page.locator('.lo-discard[data-kind="snag_discard"]');
     while (Date.now() - t0 < SNAG_BUDGET_MS) {
       if (await snag.isVisible().catch(() => false)) { snagged = true; break; }
+      if (await page.locator('.lo-victory').isVisible().catch(() => false)) {
+        // the rally ended before a snag reached a human — fresh deal, keep
+        // hunting (same restart discipline as the reaction hunt above)
+        await startSolo(page);
+        await clearTurnOverlays(page);
+        continue;
+      }
       await resolveChoiceIfAny(page, { skipSnag: true });
       await resolveRuptureIfAny(page);
       await passReactionIfAny(page);
@@ -478,7 +486,7 @@ test.describe('R1-A05b — live 🧲 snag decision containment', () => {
     await expect(snag.locator('.dc-confirm')).toBeEnabled({ timeout: 5_000 });
     await page.screenshot({ path: 'e2e/.evidence/r1-a05b-snag-selected.png' });
     await snag.locator('.dc-confirm').click();
-    await expect(snag).toHaveCount(0, 'confirm dispatches and the decision closes');
+    await expect(snag, 'confirm dispatches and the decision closes').toHaveCount(0);
   });
 });
 
@@ -500,7 +508,7 @@ test.describe('R1-A05c — private reveal + results ceremony', () => {
     const drawn = ((await reveal.locator('.ov-art').getAttribute('alt')) ?? '').trim();
     expect(drawn.length, 'the reveal names the drawn card').toBeGreaterThan(0);
     await reveal.getByRole('button', { name: 'Got it · hide' }).click();
-    await expect(reveal).toHaveCount(0, 'dismissal closes the reveal');
+    await expect(reveal, 'dismissal closes the reveal').toHaveCount(0);
     await waitForMyTurn(page);
     const names = await page.locator('[data-pane="hand"] .hand-tile').allTextContents();
     expect(names.length, 'hand rendered after the draw').toBeGreaterThanOrEqual(1);
@@ -554,7 +562,7 @@ test.describe('R1-A07 — console hygiene across a real match drive', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('zero console errors / page errors while flying real turns', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const errors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -562,6 +570,31 @@ test.describe('R1-A07 — console hygiene across a real match drive', () => {
     await waitForMyTurn(page);
     for (let i = 0; i < 4; i++) {
       await endTurn(page);
+      // resume when OUR dock returns — but a rally end or our captain going
+      // derelict mid-drive is a LEGAL ending (W09 run 3: bots flew to turn 28
+      // while Mercury was gone; the old unbounded wait spun to its bound).
+      let ours = false;
+      let diag = '';
+      try {
+        await expect(async () => {
+          // absorb every blocker a live match can raise — a pending Snag
+          // (W09 evidence: choice=1, dock hidden, Mercury alive at turn 27)
+          // is resumable only if we actually resolve it, not just wait
+          await resolveChoiceIfAny(page);
+          await resolveRuptureIfAny(page);
+          await passReactionIfAny(page);
+          await clearTurnOverlays(page);
+          if (await page.locator('[data-dock="end"]:not([disabled])').isVisible().catch(() => false)) { ours = true; return; }
+          if (await page.locator('.lo-victory').isVisible().catch(() => false)) return; // rally completed
+          const row = (await page.locator('.players .player', { hasText: 'Mercury' }).textContent().catch(() => '')) ?? '';
+          if (/derelict/i.test(row)) return; // our captain fell mid-rally
+          diag = `consoleErrors=${JSON.stringify(errors.slice(0, 3))} turn=${await page.locator('.lo-hud, .systems').first().textContent().catch(() => '')} dock=${await page.locator('[data-dock="end"]').count()} reaction=${await page.locator('.lo-reaction').count()} choice=${await page.locator('.lo-discard').count()} overlay=${await page.locator('.lo-overlays').count()} mercuryRow="${row.slice(0, 80)}"`;
+          throw new Error('turn still resolving');
+        }).toPass({ timeout: 120_000, intervals: [500, 1_000, 2_000] });
+      } catch {
+        throw new Error(`A07 drive stalled without a legal ending — live state: ${diag}`);
+      }
+      if (!ours) break;
       await waitForMyTurn(page);
     }
     expect(errors, `no console/page errors across the drive (${errors.slice(0, 3).join(' | ')})`).toEqual([]);

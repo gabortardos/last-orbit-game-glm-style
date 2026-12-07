@@ -6,25 +6,31 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 /** Load the menu with the first-visit briefing gate dismissed (menu.spec ritual). */
-export async function loadMenu(page: Page) {
+export async function loadMenu(page: Page, viewport?: { width: number; height: number }) {
   await page.addInitScript(() => {
     try { localStorage.setItem('lastorbit-briefed', '1'); } catch { /* private mode */ }
   });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(viewport ?? { width: 1280, height: 800 });
   await page.goto('/', { waitUntil: 'domcontentloaded' }); // production preview per playwright.config webServer
   await page.waitForSelector('.v1.hero');
 }
 
-export async function startSolo(page: Page) {
-  await loadMenu(page);
+export async function startSolo(page: Page, viewport?: { width: number; height: number }, seed?: number) {
+  await loadMenu(page, viewport);
   await page.getByRole('button', { name: /Solo vs AI/ }).click();
   await page.waitForSelector('.v1.setup');
+  if (seed !== undefined) {
+    // Galaxy seed ("Same number, same luck, every time"): the deal — shuffle and
+    // start pick — is engine-seeded, so a chosen seed reproduces the opening
+    // hands. Bot decisions are NOT seeded (App.tsx botRng = Math.random).
+    await page.locator('.seedrow input').fill(String(seed));
+  }
   await page.getByRole('button', { name: /Begin the Rally/ }).click(); // classic fleets default
   await page.waitForSelector('.table.r1');
 }
 
-export async function startPassAndPlay(page: Page, seats: number) {
-  await loadMenu(page);
+export async function startPassAndPlay(page: Page, seats: number, viewport?: { width: number; height: number }) {
+  await loadMenu(page, viewport);
   await page.getByRole('button', { name: /Pass-and-play/ }).click();
   await page.waitForSelector('.v1.setup');
   await page.locator('select').first().selectOption(String(seats));
@@ -59,7 +65,7 @@ export async function clearTurnOverlays(page: Page) {
 export async function resolveChoiceIfAny(page: Page, opts: { skipSnag?: boolean } = {}) {
   const ov = page.locator('.lo-overlays:has(.ov-confirm)').first();
   if (await ov.isVisible().catch(() => false)) {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 12; i++) {
       const confirm = ov.locator('.ov-confirm');
       if (await confirm.isEnabled().catch(() => false)) break;
       const card = ov.locator('.ov-card:not([data-selected="true"])').first();
@@ -73,7 +79,11 @@ export async function resolveChoiceIfAny(page: Page, opts: { skipSnag?: boolean 
   if (opts.skipSnag) return; // R1-A05b: the snag decision is the specimen — never auto-resolve it
   const snag = page.locator('.lo-discard[data-kind="snag_discard"]');
   if (await snag.isVisible().catch(() => false)) {
-    for (let i = 0; i < 6; i++) {
+    // the required discard count scales with the hand — a late-game 10+ card
+    // hand can need far more than a handful of "One more" clicks (W09 stalls:
+    // a snag left open at turn 27 with the confirm still disabled froze the
+    // dock until the test bound; 24 covers every legal hand size)
+    for (let i = 0; i < 24; i++) {
       const confirm = snag.locator('.dc-confirm');
       if (await confirm.isEnabled().catch(() => false)) break;
       const plus = snag.locator('button[aria-label^="One more"]:not([disabled])').first();
@@ -92,11 +102,25 @@ export async function resolveRuptureIfAny(page: Page) {
   }
 }
 
-/** Live reaction window: stand the local captain down so the race resumes. */
+/** Live reaction window: stand the local captain down so the race resumes.
+ *  PASS is the default; when PASS is absent the window is a D-022 bounce-back
+ *  (a deflected-back initiator may ONLY deflect — PASS/OVERRIDE are illegal
+ *  for it): open the redirect picker and send it to the first engine-filtered
+ *  legal target. Solo mode has no timers — an unanswerable window would stall
+ *  the dock forever (W09 battery evidence). */
 export async function passReactionIfAny(page: Page) {
   const pass = page.locator('.lo-reaction [data-action="PASS"]').first();
   if (await pass.isVisible().catch(() => false)) {
     await pass.click({ timeout: 2500 }).catch(() => {});
+    return;
+  }
+  const deflect = page.locator('.lo-reaction [data-action="DEFLECT"]').first();
+  if (await deflect.isVisible().catch(() => false)) {
+    await deflect.click({ timeout: 2500 }).catch(() => {});
+    const target = page.locator('.rx-picker .rx-actions button.lo-btn:not([data-tone="quiet"])').first();
+    if (await target.isVisible().catch(() => false)) {
+      await target.click({ timeout: 2500 }).catch(() => {});
+    }
   }
 }
 
@@ -136,6 +160,28 @@ export async function endTurn(page: Page) {
     } catch { /* turn not ours yet, or an overlay raced the hit-test */ }
   }
   throw new Error('dock End action never became clickable');
+}
+
+/**
+ * Wait for the table's derived header phase (`data-phase`), absorbing blockers on
+ * the way. The phase legitimately flips away while a mandatory decision interrupts
+ * it: full parallel runs 1–2 caught a ☄️ Micrometeoroid Storm choice stacked over
+ * the waiting view (random deal) — `data-phase` left "waiting" and the passive
+ * wait timed out in r1-completion A02 and r1shell A07. Blockers get legal answers;
+ * the asserted phase itself is never faked — it must still be reached.
+ */
+export async function waitForPhase(page: Page, phase: 'waiting' | 'command' | 'reaction' | 'choice', timeoutMs = 15_000) {
+  const t0 = Date.now();
+  const sel = `.table.r1[data-phase="${phase}"]`;
+  while (Date.now() - t0 < timeoutMs) {
+    if (await page.locator(sel).isVisible().catch(() => false)) return;
+    await resolveChoiceIfAny(page);
+    await resolveRuptureIfAny(page);
+    await passReactionIfAny(page);
+    await clearTurnOverlays(page);
+    await page.waitForTimeout(200);
+  }
+  await expect(page.locator(sel), `table reached the "${phase}" phase`).toBeVisible({ timeout: 1_000 });
 }
 
 export async function readShell(page: Page) {

@@ -193,6 +193,13 @@ export class LastOrbitRoom extends Room {
       playerNames,
     });
     this.started = true;
+    // W09 (2026-12-07): a started room must leave the matchmaking listing —
+    // otherwise joinOrCreate('last_orbit') dumps a new "Open the table" host
+    // into THIS live match as a seatless spectator for as long as the
+    // allowReconnection windows keep the room alive (~30s). The designed
+    // spectate path stays open: the room code still reaches joinById (unlisted
+    // is not unreachable — lock only hides the room from listing).
+    this.lock();
     this.broadcast('started', {}); // the seed stays server-side (replay-attack guard)
     this.commit(this.game);
     this.driveBots(); // commits internally, re-arming timers at each step

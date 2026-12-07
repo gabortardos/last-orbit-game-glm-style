@@ -41,13 +41,17 @@ function makeGame(n: number, reader: number): ClientGame {
 }
 
 export function LogStress({ n, reader, onReader }: { n: number; reader: number; onReader: (r: number) => void }) {
-  const game = useMemo(() => makeGame(n, reader), [n, reader]);
+  // R1-W07 (third owner playtest): LIVE growth — the same mounted LogFeed grows
+  // from n to 8→60→150→800 without any page reload (the QA-V-085 evidence gap:
+  // per-n page loads never exercised real appends on a mounted container).
+  const [count, setCount] = useState(n);
+  const game = useMemo(() => makeGame(count, reader), [count, reader]);
   return (
     <div className="app v1">
       <div className="table v1 lo-controls r1" data-phase="command" data-tab="hand">
         <div className="lo-nav-shell" data-testid="header">
           <span className="lo-nav-brand">LAST ORBIT — log stress fixture</span>
-          <span data-testid="fixture-count">{n} entries · reader {reader}</span>
+          <span data-testid="fixture-count">{count} entries · reader {reader}</span>
         </div>
         <div className="lo-hud hudstrip" data-view="command">
           <div className="systems" style={{ '--metric-count': 6 } as CSSProperties}>
@@ -72,6 +76,10 @@ export function LogStress({ n, reader, onReader }: { n: number; reader: number; 
       {/* fixture-only controls (outside the measured shell) */}
       <div data-testid="fixture-controls" style={{ position: 'fixed', bottom: 0, right: 0, zIndex: 999, display: 'flex', gap: 4 }}>
         <button type="button" onClick={() => onReader((reader + 1) % NAMES.length)} data-testid="switch-reader">switch reader</button>
+        <button type="button" onClick={() => setCount(60)} data-testid="grow-60">grow 60</button>
+        <button type="button" onClick={() => setCount(150)} data-testid="grow-150">grow 150</button>
+        <button type="button" onClick={() => setCount(800)} data-testid="grow-800">grow 800</button>
+        <button type="button" onClick={() => setCount((c) => c + 40)} data-testid="grow-40">+40</button>
       </div>
     </div>
   );

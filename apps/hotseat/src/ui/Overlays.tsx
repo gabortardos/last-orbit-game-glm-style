@@ -504,6 +504,11 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
   viewer?: number; // the seat this screen belongs to — their hand must stay readable while deciding (PT feedback 2026-10-25)
 }) {
   const [redirect, setRedirect] = useState<'card' | 'flare' | 'tilt' | null>(null); // ↪️ Deflector, ☿ Flare Skip or ♅ Axial Tilt chooser
+  // R1-W03: the authorized hand is INTENTIONAL SECONDARY access in the reaction —
+  // closed by default so the legal response controls keep the primary space; the
+  // reader opens it deliberately and the event head + controls stay pinned while
+  // browsing (no loss of event context).
+  const [handOpen, setHandOpen] = useState(false);
   if (game.phase !== 'reaction' || !game.pending) return null;
   const pending = game.pending;
   const undecided = openRespondents(game); // includes a bounced-back initiator holding a live ↪️ (D-022)
@@ -523,6 +528,11 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
         </div>
         <SplitTimer game={game} viewer={viewer} box="rx-timer" labelClass="rx-muted" />
       </header>
+      {/* R1-W03: the event body scrolls INSIDE the pinned reaction frame — identity
+          (rx-head) and the legal response controls (rx-local) never leave the
+          viewport while the reader scrolls extended outcome copy or opens the
+          secondary hand below. */}
+      <div className="rx-scroll">
       <div className="rx-event">
         <span className="glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPH.attack }} />
         <div>
@@ -555,6 +565,11 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
           💤 Standing down — no response possible (no 📡, no ↪️ for them): {standingDown.map((id) => game.players[id].name).join(', ')}.
         </p>
       )}
+      </div>
+        {/* R1-W03: the legal response controls are PINNED outside the scroll zone —
+            they stay reachable while the reader scrolls the event body or opens
+            the secondary hand below (flex column order: head, rx-scroll,
+            rx-local, rx-public, rx-links, rx-hand). */}
         <div className="rx-local" aria-label="Responses on this device">
         {undecided.map((id) => {
           const p = game.players[id];
@@ -744,10 +759,23 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
             </span>
           ))}
         </div>
+        {/* R1-W03: secondary hand access is deliberate — a named toggle (closed by
+            default) instead of an always-mounted rail eating the response space. */}
         <div className="rx-links">
           <button type="button" className="lo-btn" onClick={scrollToLog}>Flight log ↓</button>
+          {viewer !== undefined && undecided.includes(viewer) && game.players[viewer].hand.length > 0 && (
+            <button
+              type="button"
+              className="lo-btn"
+              data-action="HAND"
+              aria-expanded={handOpen}
+              onClick={() => setHandOpen((o) => !o)}
+            >
+              {handOpen ? 'Hide your hand' : `Your hand · ${game.players[viewer].hand.length} cards — browse`}
+            </button>
+          )}
         </div>
-        {viewer !== undefined && undecided.includes(viewer) && game.players[viewer].hand.length > 0 && (
+        {handOpen && viewer !== undefined && undecided.includes(viewer) && game.players[viewer].hand.length > 0 && (
           <div className="rx-hand">
             <div className="rx-hand-host">
               <Hand authorized foot="Browse sideways — read only. The reaction window resolves above." hand={game.players[viewer].hand} />
@@ -938,7 +966,11 @@ function GiveModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c:
       <div className="ov-rail" role="region" aria-label="Your cards" tabIndex={0} ref={nav.railRef} onScroll={nav.sync}>
         {[...counts.entries()].map(([k, n]) => (
           <article key={k} className="ov-card" data-card={k} data-selected={picked === k}>
-            <h2>{CARD_INFO[k].name}</h2>
+            <h2>
+              {CARD_INFO[k].name}
+              {/* R1-W05: full canonical rule accessible beside the concise description. */}
+              <HelpTip title={`${CARD_INFO[k].name} — full rule`} body={CARD_INFO[k].blurb} label={`Full rule of ${CARD_INFO[k].name}`} />
+            </h2>
             <button type="button" className="lo-btn" aria-pressed={picked === k} aria-label={`Select one ${CARD_INFO[k].name} (${n} available)`} onClick={() => setPicked(picked === k ? null : k)}>
               Select one · {n} available
             </button>
@@ -1022,7 +1054,11 @@ function StormModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c
       <div className="ov-rail" role="region" aria-label="Your cards" tabIndex={0} ref={nav.railRef} onScroll={nav.sync}>
         {[...counts.entries()].map(([k, n]) => (
           <article key={k} className="ov-card" data-card={k} data-selected={picked === k}>
-            <h2>{CARD_INFO[k].name}</h2>
+            <h2>
+              {CARD_INFO[k].name}
+              {/* R1-W05: full canonical rule accessible beside the concise description. */}
+              <HelpTip title={`${CARD_INFO[k].name} — full rule`} body={CARD_INFO[k].blurb} label={`Full rule of ${CARD_INFO[k].name}`} />
+            </h2>
             <button type="button" className="lo-btn" aria-pressed={picked === k} aria-label={`Select one ${CARD_INFO[k].name} (${n} available)`} onClick={() => { setPicked(picked === k ? null : k); setShout(null); }}>
               Select one · {n} available
             </button>
@@ -1094,7 +1130,13 @@ function SnagModal({ game, dispatch, humans }: { game: ClientGame; dispatch: (c:
       <div className="dc-rail" role="region" aria-label="Your cards" tabIndex={0} ref={nav.railRef} onScroll={nav.sync}>
         {[...new Set(victim.hand)].map((k) => (
           <article key={k} className="dc-card" data-card={k} data-selected={chosen(k) > 0}>
-            <h2>{CARD_INFO[k].name}</h2>
+            <h2>
+              {CARD_INFO[k].name}
+              {/* R1-W05: the concise card carries the FULL canonical rule in an
+                  accessible Help 28 tip — the description clamps (r1-shell.css) but
+                  the complete authorized text stays one keystroke away. */}
+              <HelpTip title={`${CARD_INFO[k].name} — full rule`} body={CARD_INFO[k].blurb} label={`Full rule of ${CARD_INFO[k].name}`} />
+            </h2>
             <div className="dc-step">
               <button type="button" className="lo-btn" aria-label={`One fewer ${CARD_INFO[k].name}`} disabled={chosen(k) === 0} onClick={() => removeOne(k)}>−</button>
               <div className="dc-qty">{chosen(k)} / {available(k)}</div>
@@ -1162,7 +1204,8 @@ export function Modals({ game, dispatch, report, onNewGame, viewer, humans, remo
 }) {
   return (
     <>
-      <ReactionOverlay game={game} dispatch={dispatch} humans={humans} remote={remote} viewer={viewer} />
+      {/* R1-W03: the reaction window is rendered by GameView inside the center
+          workspace (phase-aware active pane) — never again a separate shell row. */}
       {game.phase === 'command' && <ScanModal game={game} dispatch={dispatch} viewer={viewer} />}
       {game.phase === 'command' && <ScrapModal game={game} viewer={viewer} />}
       {game.phase === 'choice' && game.awaiting?.type === 'reinsert' && <ReinsertModal game={game} dispatch={dispatch} viewer={viewer} />}

@@ -137,21 +137,12 @@
 .r1 .lo-dock .lo-btn[data-dock='end'] { min-width: 170px; }
 .r1 .lo-dock .lo-btn:disabled { cursor: default; }
 
-/* ---- D-052b: the reaction window is a shell row, not a free growth edge ----
-   Modals mounts <ReactionOverlay> as a bare in-flow child of the table root
-   (by design — your hand stays readable while you decide), so it lands in an
-   IMPLICIT grid row after the dock. Unbounded it overflowed the 100dvh shell:
-   response buttons rendered clipped past the fold and documentElement
-  .scrollHeight ballooned (A02 sweep catch, solo seed with an early ☄️ attack).
-   Bound the row and give the window its own contained scroll. */
-.r1 .lo-reaction {
-  grid-row: 5;
-  max-height: 46dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #8799a8 #101c29;
-}
+/* ---- R1-W03 · reaction lives in the center workspace (2026-12-06) ------------
+   The D-052b "bounded shell row" is GONE: the directive forbids solving this by
+   adjusting the max-height of a separate reaction row. GameView now renders the
+   ReactionOverlay inside .main — see the R1-W03 block at the file tail for the
+   active-pane geometry (pinned head, scrollable event body, pinned controls,
+   intentional secondary hand). */
 
 /* ---- D-052d: transient overlays are a viewport layer, never a layout push ----
    DrawReveal / HandoffGate mount .lo-overlays as a direct child of .app.v1,
@@ -306,13 +297,50 @@
    visibility:none + inert so the rail keeps its scroll position and cannot
    trap focus. Inspection artwork is height-budgeted so the full 5:7 face,
    rules and actions fit the workspace without arbitrary scrolling. */
-.r1 .lo-swap { display: grid; min-height: 0; }
+.r1 .lo-swap { display: grid; min-height: 0; position: relative; flex: 1; }
 .r1 .lo-swap > [data-pane] { grid-area: 1 / 1; min-height: 0; min-width: 0; }
+/* R1-W02 (third owner playtest): the INACTIVE pane must not contribute to the
+   active pane's sizing. visibility:hidden keeps the old box in flow — the hidden
+   hand rail (taller than the inspection) stretched the shared cell and pushed
+   the inspection's primary action under the fold (probe: swap sh 542 vs ch 458;
+   inspection bottom 832 vs panel floor 804). Out-of-flow positioning removes
+   the size contribution while the element keeps its DOM scroll state. */
 .r1 .lo-swap[data-show='inspect'] > [data-pane='hand'],
-.r1 .lo-swap[data-show='hand'] > [data-pane='inspect'] { visibility: hidden; pointer-events: none; }
-.r1 .inspect-frame { max-width: min(340px, 42vh); } /* 42vh keeps the 5:7 face inside the pane */
-.r1 .inspect-face { max-height: 44vh; object-fit: contain; }
-.r1 .lo-inspection { padding: 12px 10px; }
+.r1 .lo-swap[data-show='hand'] > [data-pane='inspect'] {
+  visibility: hidden;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden; /* clip the out-of-flow pane's content — its overflow must not leak into the panel's scrollHeight (probe: 433 vs 427 @1280×720) */
+}
+/* R1-W02: inspection derives its art budget from the ACTUAL workspace height
+   (100cqh of .main), never the whole viewport — the old 42vh/44vh caps broke
+   the 5:7 box (measured 330×396 = 0.833 with letterbox bands) and clipped the
+   Play button at 1280×720. 150px = measured non-art chrome (panel head 39.5 +
+   pane padding + Back row 44 + frame padding 8 + slack). */
+.r1 .inspect-frame { max-width: min(340px, calc((100cqh - 150px) / 1.4)); }
+.r1 .inspect-face { max-height: calc(100cqh - 158px); object-fit: contain; }
+.r1 .lo-inspection { padding: 12px 10px 6px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.r1 .lo-swap > [data-pane='inspect'] { display: flex; flex-direction: column; min-height: 0; }
+.r1 .lo-inspection .inspect-top { flex: none; margin-bottom: 10px; }
+.r1 .lo-inspection .inspect-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: start; }
+/* extended rules / target lists scroll INTENTIONALLY inside the copy column —
+   Back (pinned above) and the artwork never move. */
+.r1 .lo-inspection .inspect-copy { min-height: 0; overflow-y: auto; max-height: 100%; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8799a8 #101c29; padding-right: 4px; }
+/* R1-W02 retest (live 1280×720 screenshot): the copy column still ran ~15px
+   past the pane floor for a standard 4-line rules card — COMMAND OPTIONS'
+   primary action clipped. Same height-aware language as the hand band: at
+   short heights the inspection copy compacts its chrome (grid gap, rules text,
+   chips, action padding — the 44px touch-target min-height stays). Longer
+   rules / target lists keep the copy column's own contained scroll. */
+@media (max-height: 860px) {
+  .r1 .lo-inspection { padding: 8px 10px 4px; }
+  .r1 .lo-inspection .inspect-top { margin-bottom: 6px; }
+  .r1 .lo-inspection .inspect-copy { gap: 8px; }
+  .r1 .lo-inspection .inspect-meta span { padding: 3px 8px; font-size: 12px; }
+  .r1 .lo-inspection .inspect-rules { font-size: 14px; line-height: 1.5; }
+  .r1 .lo-inspection .inspect-actions { padding-top: 8px; }
+}
 
 /* ---- R1-A04 · height-aware hand band (container query) -------------------
    Probe evidence (2026-12-05, fresh production build): the authored fixed
@@ -396,19 +424,14 @@
 .r1 .waitcard-copy p { margin: 0; font-size: 13px; color: #b2c2d2; overflow-wrap: anywhere; }
 .r1 .waitcard-copy .actions { display: flex; gap: 8px; margin-top: 4px; }
 
-/* ---- R1-A05/V04 · reaction: coherent active-event workspace ---------------
-   The reaction window was an extra implicit row stacked UNDER the dock: the
-   workspace shrank to a strip and response controls fell below the fold (the
-   owner's 21:09:42 / 21:18:56 captures). New phase-aware placement: during a
-   reaction the disabled End-Turn dock row is REMOVED (it may return as a
-   phase-specific region later), the workspace keeps the 1fr row, and the
-   reaction takes the dock's former row with its own contained scroll — event
-   identity, parties, provisional outcome, deadline and the primary response
-   controls present together at ordinary desktop sizes. The unrelated waiting
-   panel is replaced by a truthful compact status (GameView). */
-.v1.r1[data-phase='reaction'] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+/* ---- R1-A05/V04 → R1-W03 · reaction: the center workspace IS the event ------
+   SUPERSEDED placement (2026-12-05): the reaction occupied the dock's former
+   shell row while the center showed a placeholder — the owner's third playtest
+   measured the workspace crushed to an 87px strip against a 486px reaction row
+   needing 1028px. The event now renders INSIDE .main (GameView) and the table
+   keeps its ordinary command-phase rows; only the dock yields its row. */
+.v1.r1[data-phase='reaction'] { grid-template-rows: auto auto minmax(0, 1fr); }
 .v1.r1[data-phase='reaction'] .lo-dock { display: none; }
-.v1.r1[data-phase='reaction'] .lo-reaction { grid-row: 4; max-height: 54dvh; }
 .r1 .lo-reaction { gap: 10px; padding: 12px; }
 .r1 .lo-reaction .rx-head h1 { font-size: clamp(20px, 2vw, 28px); margin: 3px 0; }
 .r1 .lo-reaction .rx-event { padding: 8px; gap: 10px; }
@@ -420,12 +443,14 @@
 .r1 .lo-reaction .rx-actions { gap: 6px; }
 .r1 .lo-reaction .rx-hand .hand-rail { padding-block: 4px 8px; }
 @media (max-width: 1023px) {
-  /* purposeful mobile reflow: the urgent decision comes FIRST (right under the
-     stable header + HUD), the tabbed workspace moves below it — no urgent
-     action hidden behind unrelated navigation. */
-  .v1.r1[data-phase='reaction'] { grid-template-rows: auto auto auto minmax(0, 1fr); }
-  .v1.r1[data-phase='reaction'] .lo-reaction { grid-row: 3; max-height: 58dvh; }
-  .v1.r1[data-phase='reaction'] .layout { grid-row: 4; }
+  /* purposeful mobile reflow: the reaction lives in the Action section — the
+     tab is force-selected on phase entry (GameView) and styled urgent below so
+     the way back to the response controls is always visible. */
+  .v1.r1[data-phase='reaction'] .lo-tabs .lo-btn[aria-pressed='true'] {
+    border-color: #e5c08b;
+    color: #f6d69d;
+    box-shadow: 0 0 0 1px #e5c08b66;
+  }
 }
 
 /* ---- R1-A05b/V05 · mandatory decisions: contained, confirm reachable ------
@@ -474,3 +499,252 @@
    visible, clickable targets instead of touching the viewport edge. */
 .r1 .vr-wrap { padding-bottom: 32px; }
 .r1 .vr-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ==========================================================================
+   R1 THIRD OWNER PLAYTEST CORRECTIONS (2026-12-06 — owner directive embedding
+   QA-V-085 + QA-V-086; contract v3 R1-W01…W09). Scoped to the .r1 shell; no
+   approved master036 family file, artwork, engine rule or global scale touched.
+   Probe evidence (temp diagnostic tools/tmp-layout-probe.mjs, deleted after
+   verification) recorded in docs/ledgers/2026-12-06_R1-third-playtest-correction.md.
+   ========================================================================== */
+
+/* ---- R1-W01 · actual space reclamation -------------------------------------
+   Probe @1440×900 command (before): nav 84px (min-height 84, content 54);
+   HUD 188.6px = pad 16 + systems 114.6 + gap 16 + scene-space 14 + pad 28 —
+   the systems strip's authored 72px metrics grew to 114.6 because the Sun Fury
+   cell stacked a 40×40 help trigger under the pips; dock 74px (pad 8/12/20).
+   Reclaimed without shrinking a single artwork: nav −13, HUD −89, dock −10. */
+.v1.r1 .lo-nav-shell { min-height: 0; padding-top: 8px; padding-bottom: 9px; }
+/* nav buttons keep their natural width — flex shrink clipped "Civilizations"
+   and "Sound on" labels at 1280 (screenshot 2026-12-06) */
+.v1.r1 .lo-nav-actions .lo-nav-btn { flex: none; }
+/* …and the actions track sizes to them (max-content) so the 5-button row never
+   overflows the middle context column (probe: "Your command" overlapped by
+   Briefing @1280). Guarded to the ≥1181px 3-column layout — the authored
+   ≤1180px two-row fallback keeps its own template. */
+@media (min-width: 1181px) {
+  .v1.r1 .lo-nav-shell { grid-template-columns: minmax(205px, 1fr) auto max-content; }
+}
+.v1.r1 .lo-hud { padding: 8px 12px 10px; gap: 8px; }
+.v1.r1 .lo-hud .metric { min-height: 52px; padding: 6px 10px; gap: 8px; position: relative; }
+.v1.r1 .lo-hud .metric .value { font-size: 20px; }
+/* the direction value is a WORD (approved HUD 17 `.long` = 14px), not a
+   number: the 20px compaction must not reach it. At 20px the word overflows
+   the narrower cells and the family's `overflow-wrap:anywhere` stacks it one
+   character per line (screenshots: HUD 290px tall at 320×568 and 390×844,
+   "Clockwi/se" at 844×390 — present since the D-052c shell, invisible to
+   bounding-box assertions). The word itself never breaks; the hyphen stays a
+   break opportunity for "Counter-clockwise". */
+.v1.r1 .lo-hud .metric .value.long { font-size: 14px; overflow-wrap: normal; word-break: normal; }
+.v1.r1 .lo-hud .metric .glyph { width: 20px; height: 20px; }
+.v1.r1 .lo-hud .metric img { width: 22px; height: 31px; }
+.v1.r1 .lo-hud .pips { margin-top: 2px; }
+.v1.r1 .lo-hud .pips i { width: 10px; height: 4px; }
+.v1.r1 .lo-hud .top-discard { margin-top: 1px; }
+/* Sun Fury help control: compact corner trigger — same accessible name, same
+   authorized Help 28 tip, no longer a 40px tile inflating the whole strip.
+   Size (reread against the directive): its section 1 asks to "compact the HUD
+   and its help control" AND to "preserve accessible tip target" - so BOTH hold.
+   The button IS the Help 28 target (40px / 44px coarse, transparent); only the
+   VISIBLE pill drawn by ::before is 24px, at EXACTLY the position the former
+   24px button had (top 4 / right 4 inside the metric) - zero visual change on
+   any viewport. The transparent target grows from the cell's corner inward and
+   down, so it never leaves the metric cell on purpose: the strip clips overflow
+   (v1.css .systems overflow:hidden), so a target reaching past the cell would
+   report 40px while part of it is not hittable. Absolute positioning adds
+   nothing to the strip height or the metric's content box. */
+.v1.r1 .lo-hud .metric .lo-help-trigger {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  /* the content box IS the pill (24×24 at top 4 / right 4 inside the 40px target,
+     counting the 1px transparent border): the "?" glyph stays exactly where the
+     former 24px button drew it, on the ::before pill */
+  padding: 3px 3px 11px 11px;
+  font-size: 14px;
+  border-color: transparent;
+  background: transparent;
+  isolation: isolate; /* ::before (z-index -1) paints above the button, below the glyph */
+}
+.v1.r1 .lo-hud .metric .lo-help-trigger::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #728596;
+  border-radius: 6px;
+  background: #172b3b;
+  z-index: -1;
+}
+.v1.r1 .lo-hud .metric .lo-help-trigger:hover::before,
+.v1.r1 .lo-hud .metric .lo-help-trigger[aria-pressed='true']::before { background: #263e50; border-color: #e4be83; }
+.v1.r1 .lo-hud .metric .lo-help-trigger:focus-visible { outline: none; }
+.v1.r1 .lo-hud .metric .lo-help-trigger:focus-visible::before { outline: 3px solid #9edcf5; outline-offset: 3px; }
+@media (pointer: coarse), (max-width: 540px) {
+  /* Help 28 coarse/phone target: the hit area grows to 44px, the pill stays put */
+  .v1.r1 .lo-hud .metric .lo-help-trigger { width: 44px; height: 44px; padding: 3px 3px 15px 15px; }
+}
+/* Systems strip stability (directive §1 "stabilize the actual inner systems
+   strip width"): the authored ≤1180px 3-column re-grid stacked 6 metrics into
+   two rows (144px+) and a 7th (online timer) into three — the strip's HEIGHT
+   and cell widths pumped with every metric-count change. One row of equal
+   minmax(0,1fr) columns at every R1 width keeps the strip identical whether
+   the discard name, the phase or the online timer changes. */
+.v1.r1 .lo-hud .systems { grid-template-columns: repeat(var(--metric-count, 6), minmax(0, 1fr)); }
+.r1 .lo-dock { padding: 6px 12px 18px; }
+@media (max-width: 540px) {
+  /* phones keep the D-052c six-across compaction; an online timer chip takes
+     its own full-width row instead of re-gridding the strip */
+  .v1.r1 .lo-hud .systems { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .v1.r1 .lo-hud .metric.timercell { grid-column: 1 / -1; min-height: 0; padding: 4px 8px; }
+  .v1.r1 .lo-hud .metric { padding: 6px 7px; }
+  /* D-052c sizes must win over the W01 compaction above (same intent, higher
+     specificity): value 14 / long 10 / label 9. The direction WORD is dropped
+     at phone widths (↻/↺ + the "Direction" label stay): a ~55px word cannot
+     fit a ~40px six-across track and `overflow-wrap:anywhere` made it a
+     one-character-per-line column that ate 290px of a 568px screen. */
+  .v1.r1 .lo-hud .metric .value { font-size: 14px; }
+  .v1.r1 .lo-hud .metric .label { font-size: 9px; }
+}
+/* ≤600px (phones): the six-across cells are ~46–95px wide — a 19px glyph plus
+   gap ate half of each and every label ellipsized to "Dec / Dis… / Rup… /
+   Dire". The text gets the whole cell. The direction WORD is dropped (↻/↺ +
+   the "Direction" label stay): a ~55px word cannot fit these tracks and the
+   family's `overflow-wrap:anywhere` had stacked it one character per line —
+   a column that ate 290px of a 568px screen (W08 screenshot finding, present
+   since D-052c and invisible to bounding-box assertions). */
+@media (max-width: 600px) {
+  .v1.r1 .lo-hud .metric { padding: 6px 4px; gap: 4px; }
+  .v1.r1 .lo-hud .metric .glyph { display: none; }
+  .v1.r1 .lo-hud .metric .value.long { font-size: 16px; }
+  .v1.r1 .lo-hud .metric.direction .dir-word { display: none; }
+}
+/* 601–760px: the direction glyph steps aside and the cell padding tightens so
+   the 14px word + arrow (81px) fit the ~95px six-across cell on one line */
+@media (min-width: 601px) and (max-width: 760px) {
+  .v1.r1 .lo-hud .metric.direction .glyph { display: none; }
+  .v1.r1 .lo-hud .metric.direction { padding-left: 6px; padding-right: 6px; }
+}
+
+/* ---- R1-W03 · the center workspace IS the reaction -------------------------
+   .lo-reaction is a flex column pinned inside .main: rx-head (identity +
+   deadline) and rx-local (the legal response controls) never scroll away; the
+   event body (rx-scroll) absorbs extended outcome copy; the authorized hand is
+   a deliberate secondary section (toggle in rx-links) capped to its own band.
+   W08b owner-desktop finding (QA-V-086 closure, 1536x830 CSS): with the hand
+   band at flex:none on its 36% cap, rx-scroll was the ONLY shrinking band and
+   collapsed to a ~30px window - the provisional-outcome VERDICT fell below the
+   fold, i.e. "reaction hand browsing" lost event context. The hand band now
+   yields too (flex-shrink 1, min-height 0, scrolls inside itself) and, while
+   it is open at an ordinary desktop height, the event body keeps a floor that
+   holds the event summary + the outcome verdict. Head, timer and the legal
+   response controls stay pinned exactly as before (R1-W03 contract intact). */
+.r1 .main > .lo-reaction {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.r1 .lo-reaction .rx-head { flex: none; }
+.r1 .lo-reaction .rx-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8799a8 #101c29;
+  padding-right: 2px;
+}
+.r1 .lo-reaction .rx-links { flex: none; }
+.r1 .lo-reaction .rx-public { flex: none; }
+.r1 .lo-reaction .rx-local { flex: none; max-height: 46%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.r1 .lo-reaction .rx-hand { flex: 0 1 auto; min-height: 0; max-height: 36%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* while the secondary hand is open on an ordinary desktop height, the event body
+   keeps a floor that holds the event summary (~57px) + the provisional-outcome
+   verdict (kicker + h2, ~49px); below 700px of viewport height the status quo
+   applies (no floor - the pinned chrome needs the room) */
+@media (min-height: 700px) {
+  .r1 .lo-reaction:has(> .rx-hand) .rx-scroll { min-height: 120px; }
+}
+/* the secondary hand band follows the SAME height-aware contract as the command
+   hand (100cqh of .main), tuned for the reaction's taller pinned chrome */
+.r1 .lo-reaction .lo-hand { --hand-card-width: clamp(84px, calc((100cqh - 430px) / 1.4), 140px); }
+@media (max-height: 500px) {
+  .r1 .main > .lo-reaction { max-height: 300px; }
+}
+
+/* ---- R1-W04 · waiting: localized contrast + compact roster ------------------
+   The waiting center panel is transparent by design (scenery carries the freed
+   space) — but the waitcard copy sat straight over bright planetary artwork.
+   The plate is LOCAL to the card; everything around it stays scenic. */
+.r1 .waitcard {
+  background: linear-gradient(150deg, rgba(13, 24, 36, .93), rgba(8, 15, 24, .9));
+  border: 1px solid #2c4357;
+  border-radius: 6px;
+  box-shadow: inset 0 1px #ffffff10, 0 6px 18px #0006;
+}
+/* roster compaction: tighter rows + 11px faction-power status so 4-5 captains
+   stay visible at ordinary desktop heights; the rail keeps its own deliberate
+   independent scrolling for taller rosters.
+   Help 28 touch-target repair (full-run finding): the first compaction shrank
+   the power tips to 20px — below the approved 40px / 44px-on-touch contract
+   (e2e/help.spec.ts caught it at 20px). The chip is now a two-column grid —
+   status text | 40px tip — so the tip never drops to its own line (the old
+   flex-wrap did: "Flare Skip · ready" + tip exceeded the 140px column by a
+   hair, row 91px) and the text never runs under the button. Measured at
+   1280x720: row 89px (was 91px), 4 classic rows unchanged at 46px. */
+.r1 .player { padding: 4px 8px; gap: 7px; }
+.r1 .player small { margin-top: 1px; }
+.r1 .player :is(.ready, .spent) { font-size: 11px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.r1 .player :is(.ready, .spent) .lo-help-trigger { width: 40px; height: 40px; padding: 0; font-size: 19px; border-radius: 10px; margin: 0; }
+@media (pointer: coarse), (max-width: 540px) {
+  .r1 .player :is(.ready, .spent) .lo-help-trigger { width: 44px; height: 44px; }
+}
+
+/* ---- R1-W05 · mandatory decisions + scan ------------------------------------
+   Snag/give/storm candidate cards: concise clamped description (full canonical
+   rule lives in the per-card Help 28 tip added in Overlays.tsx — accessible
+   full-rule inspection), tighter card band, no clipped text.
+   Touch target: the first pass shrank these tips to 22px; restored to the
+   approved Help 28 contract (40px, 44px coarse / <=540px) after the full-run
+   review — containment at 1280x720 with them is asserted in the W05 snag test. */
+.r1 .dc-card h2, .r1 .ov-card h2 { display: flex; align-items: center; gap: 6px; }
+.r1 .dc-card h2 .lo-help-trigger, .r1 .ov-card h2 .lo-help-trigger { width: 40px; height: 40px; padding: 0; font-size: 19px; border-radius: 10px; flex: none; margin: 0 0 0 auto; }
+@media (pointer: coarse), (max-width: 540px) {
+  .r1 .dc-card h2 .lo-help-trigger, .r1 .ov-card h2 .lo-help-trigger { width: 44px; height: 44px; }
+}
+.r1 .dc-rule { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.r1 .ov-card p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
+.r1 .dc-card { flex-basis: 176px; }
+.r1 .dc-art { max-height: 20vh; }
+/* Deep-Space Scan: dismissal button strong-contrast over the bright plate;
+   caption fully readable (art capped by height, identity + rule stay visible) */
+.r1 .lo-scan .sc-hide { background: #0d1a26; color: #ffe7bd; border-color: #e5c08b; font-weight: 700; }
+.r1 .lo-scan .sc-card { flex: 1 0 220px; max-width: 244px; grid-template-rows: auto auto auto; }
+/* R1-W05 retest (live 1280×720 screenshot): with the caption in a 1fr row of a
+   stretched card, longer rules clipped at the card border ("The instant you
+   DRAW it;" cut mid-sentence). Caption rows are content-sized now (the card
+   grows; the fixed overlay already scrolls), and at short heights the art
+   steps down so the whole reveal fits without scrolling. */
+/* R1 third-playtest screenshot inspection (run 7 evidence): the content-sized
+   caption STILL clipped — "Hold TWO matching to" cut, 55px of rule text hidden.
+   Live probe: the rail sat in an implicit auto track of the fixed-height
+   overlay and, being a scroll container, shrank below its content (client 369 /
+   scroll 410) — the text survived only inside a vertical scroll of the
+   horizontal rail, invisible to a raw bounding-box check. The track now has a
+   min-content floor (the overlay itself scrolls when a reveal is taller than
+   the viewport), and the art yields to the rule text: it steps down with the
+   viewport height (80px floor) so a 3-card reveal fits 1280×720 without
+   scrolling. */
+.r1 .lo-scan { grid-template-rows: auto auto auto minmax(min-content, 1fr) auto; }
+.r1 .lo-scan .sc-art { max-height: max(80px, min(34vh, calc(100dvh - 600px))); width: auto; max-width: 100%; object-fit: contain; }

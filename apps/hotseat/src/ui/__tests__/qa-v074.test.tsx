@@ -16,7 +16,7 @@ vi.mock('../SolarScene', () => ({ default: () => null }));
 vi.mock('../../audio', () => ({ isMuted: () => true, startAudio: () => {}, toggleMuted: () => true, sfx: () => {}, LOG_SFX: {} }));
 
 import GameView from '../GameView';
-import { Ceremony, Modals } from '../Overlays';
+import { Ceremony, Modals, ReactionOverlay } from '../Overlays';
 import { OnlineForm, OnlineLobby } from '../../online/OnlineApp';
 import type { ClientGame, SeatInfo } from '../../online/types';
 
@@ -77,7 +77,7 @@ describe('Master036 Stage 9 — QA-V-074 pictogram sweep', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.state.phase).toBe('reaction');
-    const html = renderToString(<Modals game={res.state} dispatch={noop} report={null} onNewGame={noop} viewer={target} humans={[0, 1, 2, 3]} />);
+    const html = renderToString(<ReactionOverlay game={res.state} dispatch={noop} viewer={target} humans={[0, 1, 2, 3]} />);
     expect(html).toMatch(/data-action="DEFLECT"[\s\S]{0,200}icon glyph/); // ↪️ → GLYPH.deflector
     expect(html).toMatch(/icon glyph[\s\S]{0,700}Override — /); // 📡 → GLYPH.network
     expect(html).not.toContain('↪️ Deflect —');

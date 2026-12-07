@@ -7,7 +7,7 @@ const SolarScene = lazy(() => import('./SolarScene'));
 import { deckSize, handSize } from '../online/types';
 import type { ClientGame } from '../online/types';
 import { isMuted, startAudio, toggleMuted } from '../audio';
-import { LogFeed, Modals, TimerBadge } from './Overlays';
+import { LogFeed, Modals, ReactionOverlay, TimerBadge } from './Overlays';
 import ReviewFooter from './ReviewFooter';
 import Glyph from './Glyph';
 import Reference, { type ReferenceModel } from './Reference';
@@ -139,7 +139,11 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const myTurn = game.phase === 'command' && game.activePlayer === viewer;
   // R1 shell: every command handoff snaps the mobile workspace back to Action
   // (≥1024px shows all sections, so this only matters below the tab breakpoint).
-  useEffect(() => { setTab('hand'); }, [viewer, myTurn]);
+  // R1-W03 (third owner playtest): a live reaction also lands on Action — the
+  // event now lives in the center workspace, so the urgent decision must never
+  // open behind the Captains or Flight-log tab on ≤1023px screens.
+  const reactionLive = game.phase === 'reaction' && !!game.pending;
+  useEffect(() => { setTab('hand'); }, [viewer, myTurn, reactionLive]);
   // R1-A05 regression fix (D-053 audit): the reaction/rupture screens' Flight-log
   // controls used to no-op inside the R1 shell. They now request the workspace
   // switch through this event and the docked log is scrolled to the newest
@@ -259,9 +263,11 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
             <Glyph id="timer" label="Turn" />
             <div><span className="value">{game.turnCount}</span><span className="label">Turn</span></div>
           </div>
-          <div className="metric">
+          <div className="metric direction">
             <Glyph id={game.direction === 1 ? 'forward' : 'back'} label="Direction" />
-            <div><span className="value long">{game.direction === 1 ? 'Clockwise ↻' : 'Counter-clockwise ↺'}</span><span className="label">Direction</span></div>
+            {/* .dir-word: dropped at phone widths (r1-shell ≤540px) — the six-across
+                cells cannot hold the word; ↻/↺ + the Direction label stay */}
+            <div><span className="value long"><span className="dir-word">{game.direction === 1 ? 'Clockwise' : 'Counter-clockwise'}</span> {game.direction === 1 ? '↻' : '↺'}</span><span className="label">Direction</span></div>
           </div>
           {game.config.modules.sunFury && (
             <div className="metric">
@@ -495,18 +501,18 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           )}
 
           {!myTurn && headerCtx === 'reaction' && (
-            /* R1-A05/V04: while a response is required there is NO unrelated waiting
-               panel — the reaction window below carries the decision. This compact,
-               truthful status keeps the center column from collapsing to zero. */
-            <section className="panel">
-              <div className="panelhead"><span>REACTION WINDOW</span><span className="small">RESPONSE REQUIRED</span></div>
-              <div className="waitcard">
-                <div className="waitcard-copy">
-                  <h2>The active decision is open below.</h2>
-                  <p>Your hand, the captains and the flight log stay reachable while the window is open.</p>
-                </div>
-              </div>
-            </section>
+            /* R1-W03 (third owner playtest, directive §3): ONE coherent
+               phase-aware active workspace. The reaction used to be a separate
+               shell grid row stacked under the dock while the center showed a
+               placeholder — the row crushed the workspace to an 87px strip
+               (probe 2026-12-06). The REAL event now renders inside the center
+               column: identity, actor/target, provisional outcome, deadline and
+               the legal response controls live here, with the captains rail and
+               flight log in their columns exactly like the command phase. No
+               second controller, no fake state — the same ReactionOverlay, the
+               same dispatch. When the overlay itself renders null (solo match,
+               bots only), the center simply lets the approved scenery through. */
+            <ReactionOverlay game={game} dispatch={dispatch} humans={humans} remote={remote} viewer={viewer} />
           )}
         </main>
 

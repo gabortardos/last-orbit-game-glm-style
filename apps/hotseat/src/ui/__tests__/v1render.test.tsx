@@ -10,7 +10,7 @@ vi.mock('../../audio', () => ({ isMuted: () => true, startAudio: () => {}, toggl
 
 import GameView from '../GameView';
 import Setup from '../Setup';
-import { Ceremony, Modals } from '../Overlays';
+import { Ceremony, Modals, ReactionOverlay } from '../Overlays';
 import type { ClientGame } from '../../online/types';
 
 const FACTIONS: (FactionId | null)[] = ['kitbash', 'rustborn', 'ringwall', null];
@@ -74,7 +74,7 @@ describe('V1 deck (approved design port)', () => {
     const s = res.state;
     expect(s.phase).toBe('reaction');
     const html = renderToString(
-      <Modals game={s} dispatch={noop} report={null} onNewGame={noop} viewer={target} humans={[0, 1, 2, 3]} />,
+      <ReactionOverlay game={s} dispatch={noop} viewer={target} humans={[0, 1, 2, 3]} />,
     );
     for (const c of ['lo-reaction', 'rx-outcome', 'rx-row', 'Override', 'Let it happen']) {
       expect(html).toContain(c);
@@ -274,8 +274,13 @@ describe('R1 stable gameplay shell (contract gates A01–A08)', () => {
     const html = renderToString(
       <GameView game={res.state} viewer={target} humans={[0, 1, 2, 3]} dispatch={noop} error={null} report={null} onNewGame={noop} />,
     );
-    expect(html).toContain('REACTION WINDOW');
-    expect(html).toContain('The active decision is open below.'); // truthful status, no invented activity
+    // R1-W03 (third owner playtest): the real event renders inside .main — the
+    // reaction section sits between the captains rail and the flight log column.
+    expect(html).toMatch(/<main class="main">[\s\S]*?<section class="lo-reaction"[\s\S]*?<\/main>/);
+    expect(html).toContain('rx-outcome'); // provisional outcome travels with the event
+    expect(html).toContain('data-action="HAND"'); // intentional secondary hand access
+    // the placeholder the owner's screenshots showed is gone
+    expect(html).not.toContain('The active decision is open below.');
     expect(html).not.toContain('is plotting a course'); // the waiting scenario text must not show mid-reaction
     expect(html).not.toContain('STANDBY');
   });

@@ -14,10 +14,22 @@
 import { readFileSync } from 'node:fs';
 
 const STATUSES = ['NOT_RUN', 'FAIL', 'PASS', 'BLOCKED', 'AWAITING_EXTERNAL_REVIEW'];
+const VERDICTS = ['COMPLETE', 'INCOMPLETE'];
+/** Git commit hashes (short 7+ or full 40) are the only valid PASS revisions. */
+const REVISION_RE = /^[0-9a-f]{7,40}$/;
+/** Placeholder evidence can never support PASS (QA-V-085: "missing or placeholder
+ * evidence cannot support PASS"). Matched against the whole trimmed cell. */
+const PLACEHOLDER_RE = /^(?:-|—|–|tbd|todo|fixme|n\/?a|none|pending|placeholder|coming soon|\.{3,}|<{1,2}[^>]*>{1,2}|\(?see above\)?|\(?same as above\)?|rev\.?\s*\?)$/i;
 
 export function validateLedger(contract, ledgerText) {
   const errors = [];
   const contractIds = contract.requirements.map((r) => r.id);
+  // ---- contract-side integrity: duplicate requirement IDs may not silently pass
+  const contractSeen = new Set();
+  for (const id of contractIds) {
+    if (contractSeen.has(id)) errors.push(`duplicate requirement ID in contract: ${id} — a weakened/duplicated inventory is invalid`);
+    contractSeen.add(id);
+  }
   const contractById = new Map(contract.requirements.map((r) => [r.id, r]));
 
   // ---- parse ledger records: "| <ID> | <STATUS> | <evidence> | <revision> | <notes> |"
@@ -59,8 +71,12 @@ export function validateLedger(contract, ledgerText) {
       errors.push(`${r.id}: mandatory requirement is ${r.status} — cannot stand in a completed ledger`);
     }
     if (r.status === 'PASS') {
-      if (r.evidence.length < 3) errors.push(`${r.id}: PASS without recorded evidence (command/output/screenshot reference)`);
-      if (r.revision.length < 7) errors.push(`${r.id}: PASS without a source revision (≥7 chars, a commit hash)`);
+      if (r.evidence.length < 3 || PLACEHOLDER_RE.test(r.evidence.replace(/`/g, '').trim())) {
+        errors.push(`${r.id}: PASS without recorded evidence (command/output/screenshot reference) — placeholder evidence cannot support PASS`);
+      }
+      if (!REVISION_RE.test(r.revision)) {
+        errors.push(`${r.id}: PASS without a valid source revision (7–40 hex-digit git commit hash required)`);
+      }
     }
     if (r.status === 'BLOCKED' && !/blocker|blocked by/i.test(r.raw)) {
       errors.push(`${r.id}: BLOCKED must name its exact blocker and the next recovery action`);
@@ -70,9 +86,14 @@ export function validateLedger(contract, ledgerText) {
     }
   }
 
-  // ---- verdict consistency: the ledger's declared verdict must match statuses
+  // ---- explicit verdict required (QA-V-085): a ledger without an explicit,
+  // valid verdict line cannot pass validation at all.
   const verdictMatch = ledgerText.match(/^\s*verdict:\s*(\S+)/mi);
-  if (verdictMatch) {
+  if (!verdictMatch) {
+    errors.push('no explicit verdict line found (expected "verdict: COMPLETE" or "verdict: INCOMPLETE") — an explicit valid completion verdict is required');
+  } else if (!VERDICTS.includes(verdictMatch[1].toUpperCase())) {
+    errors.push(`unsupported verdict "${verdictMatch[1]}" (allowed: ${VERDICTS.join(', ')})`);
+  } else {
     const verdict = verdictMatch[1].toUpperCase();
     const openProblems = records.filter((r) => {
       const spec = contractById.get(r.id);
@@ -82,6 +103,20 @@ export function validateLedger(contract, ledgerText) {
     if (verdict === 'COMPLETE' && openProblems.length > 0) {
       errors.push(`verdict COMPLETE is inconsistent with recorded statuses: ${openProblems.map((r) => `${r.id}=${r.status}`).join(', ')}`);
     }
+  }
+
+  // ---- authoritative inventory pin (QA-V-085): the ledger must declare the
+  // contract inventory it was built from, and it must MATCH the actual contract —
+  // weakening the contract (dropping/renaming requirements, downgrading its
+  // version) breaks the declaration instead of silently passing.
+  const invMatch = ledgerText.match(/^\s*contract inventory:\s*(\S+)\s+v(\d+)\s+[—–-]\s*(\d+)\s+requirements/mi);
+  if (!invMatch) {
+    errors.push('no "contract inventory: <name> v<n> — <count> requirements" declaration found — the authoritative inventory must be pinned so it cannot be silently weakened');
+  } else {
+    const [, name, version, count] = invMatch;
+    if (name !== contract.contract) errors.push(`ledger pins contract "${name}" but the validated contract is "${contract.contract}"`);
+    if (Number(version) !== Number(contract.version)) errors.push(`ledger pins contract version v${version} but the validated contract is v${contract.version} — version downgrade/upgrade is a weakened inventory until the ledger is re-seeded`);
+    if (Number(count) !== contract.requirements.length) errors.push(`ledger pins ${count} requirements but the contract carries ${contract.requirements.length} — the authoritative inventory may not be silently weakened`);
   }
   return errors;
 }

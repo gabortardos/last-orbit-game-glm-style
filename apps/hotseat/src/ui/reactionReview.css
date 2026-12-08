@@ -63,3 +63,17 @@
   .r1 .lo-reaction[data-review='true'] > .rx-scroll, .r1 .lo-reaction[data-review='true'] > .rx-local { flex: none; max-height: none; overflow: visible; }
   .r1 .main > .lo-reaction[data-review='true'] .rx-hand { flex: none; height: 320px; }
 }
+
+/* Keep overflow readable and keyboard-operable without moving legal responses.
+   At desktop widths the right-aligned utility row also clears the fixed review marker. */
+.r1 .lo-reaction[data-review='true'] .rx-scroll:focus-visible,
+.r1 .lo-reaction[data-review='true'] .inspect-copy:focus-visible {
+  outline: 2px solid #f7d8a1; outline-offset: -2px;
+}
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-copy {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #8799a8 #101c29;
+}
+@media (min-width:1024px) and (min-height:700px) {
+  .r1 .lo-reaction[data-review='true'] > .rx-links { justify-content: flex-end; }
+}

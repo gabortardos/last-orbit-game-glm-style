@@ -45,7 +45,7 @@ export default function Inspection({ authorized = true, readOnly = false, card, 
         <figure className="inspect-frame">
           <img className="inspect-face" src={c.src} alt={`${c.name} card face`} draggable={false} />
         </figure>
-        <div className="inspect-copy" tabIndex={-1}>
+        <div className="inspect-copy" tabIndex={readOnly ? 0 : -1} role={readOnly ? "region" : undefined} aria-label={readOnly ? "Card rules and details" : undefined}>
           <div className="inspect-heading">
             <span className="inspect-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPH[c.id] ?? '' }} />
             <div>

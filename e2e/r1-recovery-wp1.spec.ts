@@ -24,6 +24,43 @@ async function visibleThroughClips(el: Locator, hit = false) {
   }, hit);
 }
 
+// Check the last non-whitespace character, not just a nonempty DOM node.
+async function textTailVisible(text: Locator, region: Locator) {
+  const box = await region.boundingBox();
+  if (!box) return false;
+  return text.evaluate((el, b) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let last: Text | null = null;
+    let node: Node | null;
+    while ((node = walker.nextNode())) if (node.textContent?.trim()) last = node as Text;
+    if (!last) return false;
+    const end = last.data.trimEnd().length;
+    const range = document.createRange();
+    range.setStart(last, end - 1); range.setEnd(last, end);
+    const r = range.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.top >= b.y - 1 && r.bottom <= b.y + b.height + 1
+      && r.left >= b.x - 1 && r.right <= b.x + b.width + 1
+      && r.top >= 0 && r.bottom <= innerHeight + 1;
+  }, box);
+}
+
+async function readDetails(region: Locator, text: Locator, pinnedControls: Locator, capturePath?: string) {
+  await region.focus();
+  await expect(region).toBeFocused();
+  const maxScroll = await region.evaluate(el => el.scrollHeight - el.clientHeight);
+  if (maxScroll > 1) {
+    await region.press('End');
+    await expect.poll(() => region.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(2);
+  }
+  expect(await textTailVisible(text, region), 'the final rules/explanation text is actually readable').toBe(true);
+  for (const btn of await pinnedControls.all()) expect(await visibleThroughClips(btn, true)).toBe(true);
+  if (capturePath) await region.page().screenshot({ path: capturePath });
+  if (maxScroll > 1) {
+    await region.press('Home');
+    await expect.poll(() => region.evaluate(el => el.scrollTop)).toBeLessThanOrEqual(1);
+  }
+}
+
 async function reachReaction(page: Page, view: { width: number; height: number }, c: typeof cases[number]) {
   await loadMenu(page, view);
   await page.getByRole('button', { name: /Pass-and-play/ }).click();
@@ -78,6 +115,15 @@ for (const view of views) for (const c of cases) {
     await expect(hand.locator('.hand-count')).toContainText(`${c.count} cards`);
     if (c.count === 8) await expect(tiles.first().locator('.hand-qty')).toHaveText('×2');
     await verifyContext();
+    const links = rx.locator('.rx-links button');
+    for (const btn of await links.all()) {
+      expect(await visibleThroughClips(btn, true)).toBe(true);
+      const marker = await page.locator('.review-footer').boundingBox();
+      const b = await btn.boundingBox();
+      if (marker && b) expect(b.x >= marker.x + marker.width || b.x + b.width <= marker.x || b.y >= marker.y + marker.height || b.y + b.height <= marker.y, 'review marker must not cover utility controls').toBe(true);
+    }
+    await readDetails(rx.locator('.rx-scroll'), rx.locator('.rx-outcome .rx-muted'), controls, view.width === 1280 && c.count === 8 ? 'e2e/.evidence/r1-readability-outcome-tail.png' : undefined);
+    await verifyContext();
     expect(await hand.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     const rail = hand.locator('.hand-rail');
     const next = hand.locator('[data-browse="next"]');
@@ -109,6 +155,8 @@ for (const view of views) for (const c of cases) {
     const ratio = await face.evaluate(el => { const r = el.getBoundingClientRect(); return r.width / r.height; });
     expect(Math.abs(ratio - 5 / 7)).toBeLessThan(0.02);
     expect(await visibleThroughClips(face)).toBe(true);
+    await verifyContext();
+    await readDetails(inspection.locator('.inspect-copy'), inspection.locator('.inspect-rules'), controls, view.width === 1280 && c.count === 8 ? 'e2e/.evidence/r1-readability-rules-tail.png' : undefined);
     await verifyContext();
     await page.screenshot({ path: `e2e/.evidence/r1-recovery-${c.seed}-${view.width}x${view.height}-inspect.png` });
     await inspection.locator('[data-inspect-back]').click();

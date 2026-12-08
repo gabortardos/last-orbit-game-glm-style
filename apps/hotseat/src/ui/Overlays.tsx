@@ -554,7 +554,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
           (rx-head) and the legal response controls (rx-local) never leave the
           viewport while the reader scrolls extended outcome copy or opens the
           secondary hand below. */}
-      <div className="rx-scroll">
+      <div className="rx-scroll" tabIndex={reviewOpen ? 0 : -1} role="region" aria-label="Incoming action and outcome details">
       <div className="rx-event">
         <span className="glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPH.attack }} />
         <div>

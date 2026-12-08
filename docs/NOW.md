@@ -1,4 +1,8 @@
 # NOW — Current Status (update every work session; most recent on top; every entry must state the dev-plan step executed and what remains — Gábor's standing request, 2026-10-25)
+## WP2 recovery candidate — 2026-12-08 (INCOMPLETE)
+
+Recovered the WP1 recovery-pilot source at `79980df4f8f68725cd7a681e90eb0bfaafe56c22`. Implemented a provisional UI-only replacement workspace for Salvage Run, Kit Bash and Deep Sight, preserving the existing engine command payloads. Added SSR tests for launch eligibility, public discard filtering, target filtering and Deep Sight option. The original WP2 contract and saved deterministic reproduction were unavailable in the recovered tree; local dependency installation/cloning is blocked. No browser, replay, build or owner/visual acceptance is claimed. See `docs/ledgers/2026-12-08_WP2-recovery-provisional.md`. This is an isolated candidate branch, not a production release.
+
 ## Session 37 — W09 R1 FINAL GATE: online smoke with privacy projection, room-lock production fix, full battery 54/54 green, ledger 32/32 COMPLETE (validator exit 0), synced — 2026-12-07 ✅
 
 **Dev plan step executed:** W09 (R1 third-playtest assignment §9 + owner directive items 1–8): outstanding acceptance criteria, the missing online smoke WITH privacy/authorized-projection, the full regression on the final corrected production build, original-R1 verification against concrete evidence, ledger completion, private evidence channel, commit+push+remote verify, visual mailbox update.

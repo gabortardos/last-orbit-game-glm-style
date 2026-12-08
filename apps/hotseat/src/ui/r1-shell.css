@@ -306,7 +306,9 @@
    inspection bottom 832 vs panel floor 804). Out-of-flow positioning removes
    the size contribution while the element keeps its DOM scroll state. */
 .r1 .lo-swap[data-show='inspect'] > [data-pane='hand'],
-.r1 .lo-swap[data-show='hand'] > [data-pane='inspect'] {
+.r1 .lo-swap[data-show='hand'] > [data-pane='inspect'],
+.r1 .lo-swap[data-show='power'] > [data-pane='hand'],
+.r1 .lo-swap[data-show='power'] > [data-pane='inspect'] {
   visibility: hidden;
   pointer-events: none;
   position: absolute;
@@ -748,3 +750,28 @@
    scrolling. */
 .r1 .lo-scan { grid-template-rows: auto auto auto minmax(min-content, 1fr) auto; }
 .r1 .lo-scan .sc-art { max-height: max(80px, min(34vh, calc(100dvh - 600px))); width: auto; max-width: 100%; object-fit: contain; }
+
+/* WP2 recovery: a command power is an exclusive center pane, never a row
+   competing with the height-budgeted hand/inspection. The title/back control
+   stays in the existing pinned header. Long lists scroll inside their pane. */
+.r1 .lo-power-head-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; flex: 1; }
+.r1 .lo-power-head-copy .small { margin-left: auto; }
+.r1 .panelhead[data-power-ready='true'] .lo-power-head-copy .small { margin-left: 0; }
+.r1 .lo-power-launch { flex: 0 0 auto; max-width: 55%; min-height: 44px; padding: 5px 9px; font-size: 12px; letter-spacing: normal; text-transform: none; }
+.r1 .lo-power-launch .glyph { width: 18px; height: 18px; flex: none; }
+.r1 .lo-swap > [data-pane='power'] { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.r1 .lo-power-workspace { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
+.r1 .lo-power-intro { flex: none; padding: 8px 12px 4px; }
+.r1 .lo-power-intro h2 { margin: 0 0 4px; font-size: 17px; }
+.r1 .lo-power-intro h2 .glyph { width: 20px; height: 20px; vertical-align: middle; }
+.r1 .lo-power-intro p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.r1 .lo-power-workspace .lo-power-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-content: start; align-items: start; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 8px 12px 12px; gap: 8px; scrollbar-width: thin; }
+.r1 .lo-power-options .hint { grid-column: 1 / -1; }
+.r1 .lo-power-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; }
+.r1 .lo-power-options button.lo-btn { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.r1 .lo-power-options:focus-visible { outline: 2px solid #e5c08b; outline-offset: -2px; }
+@media (max-height: 500px) {
+  .r1 .lo-power-intro { padding: 4px 10px; }
+  .r1 .lo-power-intro h2 { font-size: 14px; }
+  .r1 .lo-power-workspace .lo-power-options { padding: 4px 10px 8px; }
+}

@@ -15,7 +15,7 @@ import type { CardKind, FactionId, MatchReport } from '@last-orbit/game-core';
 vi.mock('../SolarScene', () => ({ default: () => null }));
 vi.mock('../../audio', () => ({ isMuted: () => true, startAudio: () => {}, toggleMuted: () => true, sfx: () => {}, LOG_SFX: {} }));
 
-import GameView from '../GameView';
+import GameView, { activeCommandPower, CommandPowerPicker } from '../GameView';
 import { Ceremony, Modals, ReactionOverlay } from '../Overlays';
 import { OnlineForm, OnlineLobby } from '../../online/OnlineApp';
 import type { ClientGame, SeatInfo } from '../../online/types';
@@ -91,7 +91,45 @@ describe('Master036 Stage 9 — QA-V-074 pictogram sweep', () => {
     );
     expect(html).not.toContain('💤');
     expect(html).not.toContain('📡 armed');
-    expect(html).toMatch(/icon glyph[\s\S]{0,700}(Coolant Cell|Hull Plating)/); // CARD_INFO.emoji → GLYPH[k]
+    expect(html).toContain('data-power-launch="kitbash"');
+    expect(html).not.toContain('data-power-option=');
+    const picker = renderToString(<CommandPowerPicker game={g} viewer={g.activePlayer} bashKind={null} setBashKind={noop} dispatch={noop} />);
+    expect(picker).toMatch(/data-power-option="(?:coolant|hull)"[\s\S]{0,700}icon glyph[\s\S]{0,700}(Coolant Cell|Hull Plating)/);
+  });
+
+  it('WP2 recovery: Mars picker lists unique salvageable public discard kinds only; spent and non-active powers are unavailable', () => {
+    const g = kitbashWithComponent();
+    const mars = {
+      ...g,
+      players: g.players.map(p => p.id === g.activePlayer ? { ...p, faction: 'rustborn' as const } : p),
+      discard: ['rupture', 'containment', 'coolant', 'coolant', 'hull'] as CardKind[],
+    };
+    expect(activeCommandPower(mars, mars.activePlayer)).toBe('rustborn');
+    expect(activeCommandPower(mars, (mars.activePlayer + 1) % mars.players.length)).toBeNull();
+    expect(activeCommandPower({ ...mars, discard: ['rupture', 'containment'] }, mars.activePlayer)).toBeNull();
+    const picker = renderToString(<CommandPowerPicker game={mars} viewer={mars.activePlayer} bashKind={null} setBashKind={noop} dispatch={noop} />);
+    expect(picker.match(/data-power-option="coolant"/g)).toHaveLength(1);
+    expect(picker.match(/data-power-option="hull"/g)).toHaveLength(1);
+    expect(picker).not.toContain('data-power-option="rupture"');
+    expect(picker).not.toContain('data-power-option="containment"');
+    expect(activeCommandPower({ ...mars, players: mars.players.map(p => p.id === mars.activePlayer ? { ...p, factionPowerUsed: true } : p) }, mars.activePlayer)).toBeNull();
+  });
+
+  it('WP2 recovery: Earth target step offers living other captains only, and Neptune exposes a private-peek action without revealing deck cards', () => {
+    const g = kitbashWithComponent();
+    const card = g.players[g.activePlayer].hand.includes('coolant') ? 'coolant' : 'hull';
+    const targetGame = { ...g, players: g.players.map(p => p.id === 1 ? { ...p, alive: false } : p) };
+    const picker = renderToString(<CommandPowerPicker game={targetGame} viewer={g.activePlayer} bashKind={card} setBashKind={noop} dispatch={noop} />);
+    expect(picker).not.toContain('data-power-target="0"');
+    expect(picker).not.toContain('data-power-target="1"');
+    expect(picker).toContain('data-power-target="2"');
+    expect(picker).toContain('data-power-target="3"');
+    expect(picker).toContain('Cancel target selection');
+    const neptune = { ...g, players: g.players.map(p => p.id === g.activePlayer ? { ...p, faction: 'deepsight' as const } : p) };
+    expect(activeCommandPower(neptune, neptune.activePlayer)).toBe('deepsight');
+    const look = renderToString(<CommandPowerPicker game={neptune} viewer={neptune.activePlayer} bashKind={null} setBashKind={noop} dispatch={noop} />);
+    expect(look).toContain('data-power-option="look"');
+    expect(look).not.toContain('data-power-target=');
   });
 
   it('Online lobby (Lobby 31): host/join tabs, back link and seat status chips all use approved glyphs', () => {

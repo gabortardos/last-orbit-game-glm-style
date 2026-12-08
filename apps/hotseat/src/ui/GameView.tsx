@@ -98,10 +98,14 @@ export function CommandPowerPicker({ game, viewer, bashKind, setBashKind, dispat
   const root = useRef<HTMLDivElement | null>(null);
   const previousComponent = useRef<CardKind | null>(null);
   useEffect(() => {
-    if (component) root.current?.querySelector<HTMLElement>('[data-power-target]')?.focus({ preventScroll: true });
+    if (component) {
+      const options = root.current?.querySelector<HTMLElement>('.lo-power-options');
+      if (options) options.scrollTop = 0;
+      root.current?.querySelector<HTMLElement>('[data-power-target]')?.focus({ preventScroll: true });
+    }
     else if (previousComponent.current) root.current?.querySelector<HTMLElement>(
       '[data-power-option="' + previousComponent.current + '"]'
-    )?.focus({ preventScroll: true });
+    )?.focus();
     previousComponent.current = component;
   }, [component]);
   if (!power) return null;
@@ -268,7 +272,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const aliveOthers = game.players.filter((p) => p.alive && p.id !== me.id);
   const salvageOptions = salvageableDiscard(game);
   const commandPower = activeCommandPower(game, viewer);
-  const showPower = !!commandPower && powerContext?.viewer === viewer && powerContext.turn === game.turnCount;
+  const showPower = !!commandPower && powerContext !== null && powerContext.viewer === viewer && powerContext.turn === game.turnCount;
   useEffect(() => { if (!commandPower) { setPowerContext(null); setBashKind(null); } }, [commandPower]);
   const closePower = () => { setPowerContext(null); setBashKind(null); };
   const usePower = (cmd: Command) => { dispatch(cmd); closePower(); };
@@ -459,10 +463,14 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           {myTurn && (
             <section className="panel">
               <div className="panelhead" data-power-ready={commandPower ? 'true' : undefined}>
-                <div className="lo-power-head-copy">
-                  <span>{showPower ? 'CIVILIZATION POWER' : 'YOUR HAND'}</span>
-                  <span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span>
-                </div>
+                {commandPower ? (
+                  <div className="lo-power-head-copy">
+                    <span>{showPower ? 'CIVILIZATION POWER' : 'YOUR HAND'}</span>
+                    <span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span>
+                  </div>
+                ) : (
+                  <><span>YOUR HAND</span><span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span></>
+                )}
                 {commandPower && (
                   <button type="button" ref={powerLaunchRef} className="lo-btn lo-power-launch"
                     data-power-launch={commandPower} aria-expanded={showPower}

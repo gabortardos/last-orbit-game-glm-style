@@ -168,3 +168,146 @@ for (const view of views) for (const c of cases) {
     expect(errors).toEqual([]);
   });
 }
+
+
+// WP1 residual: real responsive reflow and a deterministic three-seat response
+// chain. Establish the known live reaction at desktop, then resize the same
+// state; this tests reflow, not an entire mobile-first setup/playthrough.
+const responsiveViews = [
+  { width: 880, height: 620 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+  { width: 640, height: 360 },
+];
+
+async function reachControl(el: Locator) {
+  await el.scrollIntoViewIfNeeded({ timeout: 4000 });
+  await expect(el).toBeVisible({ timeout: 4000 });
+  await expect.poll(() => visibleThroughClips(el, true), { timeout: 4000, message: 'control is reachable through clipping ancestors and takes the hit' }).toBe(true);
+}
+
+for (const view of responsiveViews) {
+  test('WP1 residual responsive ' + view.width + 'x' + view.height + ': browse, inspect and respond', async ({ page }) => {
+    test.setTimeout(35_000);
+    page.setDefaultTimeout(4000);
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    const c = cases[1];
+    await reachReaction(page, views[0], c);
+    await page.setViewportSize(view);
+    const rx = page.locator('.lo-reaction');
+    const toggle = rx.locator('[data-action="HAND"]');
+    const pass = rx.locator('[data-action="PASS"][data-seat="0"]');
+    const log = page.locator('.lo-log-scroll');
+    const logBefore = await log.innerText();
+    await reachControl(toggle);
+    await toggle.click();
+    const hand = rx.locator('.rx-hand');
+    const tiles = hand.locator('.hand-tile');
+    await expect(tiles).toHaveCount(c.hand.length);
+    expect(await tiles.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')))).toEqual(c.hand);
+    await expect(hand.locator('.hand-count')).toContainText('8 cards');
+    await expect(tiles.first().locator('.hand-qty')).toHaveText('×2');
+    // Narrow or short layouts may intentionally scroll vertically, but every
+    // individual tile and legal action must be reachable without clipping.
+    const next = hand.locator('[data-browse="next"]');
+    await reachControl(next);
+    await expect(next).toBeEnabled();
+    await next.click();
+    const rail = hand.locator('.hand-rail');
+    expect(await rail.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+    await reachControl(tiles.first());
+    await tiles.first().focus();
+    for (let i = 0; i < c.hand.length; i++) {
+      if (i) await page.keyboard.press('ArrowRight');
+      await expect(tiles.nth(i)).toBeFocused();
+      await reachControl(tiles.nth(i));
+    }
+    await page.screenshot({ path: 'e2e/.evidence/r1-residual-' + view.width + 'x' + view.height + '-hand.png' });
+    await page.keyboard.press('Enter');
+    const inspection = hand.locator('.lo-inspection');
+    const back = inspection.locator('[data-inspect-back]');
+    await expect(back).toBeFocused();
+    await expect(inspection.locator('.inspect-actions, .inspect-picker')).toHaveCount(0);
+    const face = inspection.locator('.inspect-face');
+    await expect.poll(() => face.evaluate(el => { const img = el as HTMLImageElement; return img.complete && img.naturalWidth > 0; })).toBe(true);
+    await face.scrollIntoViewIfNeeded({ timeout: 4000 });
+    expect(await visibleThroughClips(face), 'complete card face is reachable').toBe(true);
+    expect(Math.abs(await face.evaluate(el => { const r = el.getBoundingClientRect(); return r.width / r.height; }) - 5 / 7)).toBeLessThan(0.02);
+    await page.screenshot({ path: 'e2e/.evidence/r1-residual-' + view.width + 'x' + view.height + '-inspect.png' });
+    const copy = inspection.locator('.inspect-copy');
+    await copy.scrollIntoViewIfNeeded({ timeout: 4000 });
+    await copy.focus();
+    if (await copy.evaluate(el => el.scrollHeight > el.clientHeight + 1)) {
+      await copy.press('End');
+      await expect.poll(() => copy.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(2);
+    }
+    expect(await textTailVisible(inspection.locator('.inspect-rules'), copy), 'rules tail reachable').toBe(true);
+    await reachControl(back);
+    await back.click();
+    await expect(inspection).toHaveCount(0);
+    await expect(tiles.last()).toBeFocused();
+    expect(await log.innerText()).toBe(logBefore);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no horizontal document overflow').toBe(true);
+    await reachControl(pass);
+    await pass.click();
+    await clearTurnOverlays(page);
+    await expect(rx).toHaveCount(0);
+    await expect(page.locator('.players .player.active strong')).toHaveText('Venus');
+    await expect(page.locator('.players .player').first().locator('small')).toContainText('7 cards');
+    await expect(page.locator('[data-dock="end"]')).toBeEnabled();
+    expect(errors).toEqual([]);
+  });
+}
+
+// Seed 428, three Classic captains, Sun Fury + Derelicts:
+// Venus attacks Mercury. Mercury redirects to Earth; Earth overrides.
+// The unmodified engine's expected trace ends in command phase, one deflection,
+// one cancellation, no forced discard. Verify authorized view changes in the UI.
+test('WP1 residual response chain: review belongs to current responder', async ({ page }) => {
+  test.setTimeout(35_000);
+  page.setDefaultTimeout(4000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await loadMenu(page, views[0]);
+  await page.getByRole('button', { name: /Pass-and-play/ }).click();
+  await page.locator('.v1.setup label.control', { hasText: 'Captains' }).locator('select').selectOption('3');
+  for (const box of await page.locator('.v1.setup input[type="checkbox"]').all()) await box.check();
+  await page.locator('.seedrow input').fill('428');
+  await page.getByRole('button', { name: /Begin the Rally/ }).click();
+  await expect(page.locator('.table.r1')).toBeVisible();
+  await clearTurnOverlays(page);
+  await expect(page.locator('.players .player.active strong')).toHaveText('Venus');
+  await page.locator('.main .hand-tile[data-card-id="ion_surge"]').click();
+  await page.locator('.inspect-actions button', { hasText: /choose a target/ }).click();
+  await page.locator('.inspect-picker button', { hasText: /^Mercury\s*\(/ }).click();
+  const rx = page.locator('.lo-reaction');
+  await expect(rx.locator('h1')).toHaveText('Ion Surge');
+  const toggle = rx.locator('[data-action="HAND"]');
+  await toggle.click();
+  const hand = rx.locator('.rx-hand');
+  const tiles = hand.locator('.hand-tile');
+  expect(await tiles.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')))).toEqual(['hull','deflector','tractor','requisition','containment']);
+  await tiles.first().click();
+  await expect(hand.locator('.lo-inspection')).toBeVisible();
+  await expect(hand.locator('.inspect-actions, .inspect-picker')).toHaveCount(0);
+  await rx.locator('[data-action="DEFLECT"][data-seat="0"]').click();
+  await rx.locator('.rx-picker button.lo-btn', { hasText: /^Earth\s*\(/ }).click();
+  await expect(rx.locator('.rx-event')).toContainText('Earth');
+  await expect(hand).toHaveCount(0);
+  await expect(rx.locator('[data-action="DEFLECT"][data-seat="0"]')).toHaveCount(0);
+  await expect(rx.locator('[data-action="OVERRIDE"][data-seat="2"]')).toBeEnabled();
+  await toggle.click();
+  expect(await tiles.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')))).toEqual(['boarding','flyby','override','reversal','containment']);
+  await expect(hand.locator('.lo-inspection')).toHaveCount(0);
+  await expect(hand.locator('.hand-tile[data-card-id="hull"]')).toHaveCount(0);
+  await page.screenshot({ path: 'e2e/.evidence/r1-residual-chain-earth.png' });
+  await rx.locator('[data-action="OVERRIDE"][data-seat="2"]').click();
+  await expect(rx).toHaveCount(0);
+  await expect(page.locator('.players .player.active strong')).toHaveText('Venus');
+  await expect(page.locator('.players .player').nth(0).locator('small')).toContainText('4 cards');
+  await expect(page.locator('.players .player').nth(2).locator('small')).toContainText('4 cards');
+  await expect(page.locator('[data-dock="end"]')).toBeEnabled();
+  expect(errors).toEqual([]);
+});

@@ -77,3 +77,33 @@
 @media (min-width:1024px) and (min-height:700px) {
   .r1 .lo-reaction[data-review='true'] > .rx-links { justify-content: flex-end; }
 }
+
+
+/* R1 recovery: short windows deliberately reflow instead of nesting a
+   300px clipped reaction inside a height-contained workspace. The document
+   owns vertical navigation; the hand retains its horizontal browse rail
+   and the inspection retains its own bounded rules region. */
+@media (max-height: 500px) {
+  .v1.r1[data-phase='reaction'] {
+    height: auto; min-height: 100dvh; overflow: visible;
+    grid-template-rows: auto auto auto; padding-bottom: 48px;
+  }
+  .r1[data-phase='reaction'] .layout { grid-template-rows: auto; align-items: start; }
+  .r1[data-phase='reaction'] .main { container-type: inline-size; overflow: visible; }
+  .r1[data-phase='reaction'] .main > .lo-reaction {
+    flex: none; max-height: none; overflow: visible;
+  }
+  .r1[data-phase='reaction'] .lo-reaction > .rx-scroll,
+  .r1[data-phase='reaction'] .lo-reaction > .rx-local {
+    flex: none; max-height: none; overflow: visible;
+  }
+  .r1[data-phase='reaction'] .lo-reaction :is(button, [tabindex='0'], .inspect-face) {
+    scroll-margin-block: 8px 48px;
+  }
+  .r1[data-phase='reaction'] .main > .lo-reaction[data-review='true'] .rx-hand {
+    flex: none; height: 320px; max-height: none;
+  }
+}
+@media (max-height: 500px) and (max-width: 1023px) {
+  .r1[data-phase='reaction'] .layout { grid-template-rows: auto auto; }
+}

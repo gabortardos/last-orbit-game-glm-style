@@ -184,7 +184,23 @@ const responsiveViews = [
 async function reachControl(el: Locator) {
   await el.scrollIntoViewIfNeeded({ timeout: 4000 });
   await expect(el).toBeVisible({ timeout: 4000 });
-  await expect.poll(() => visibleThroughClips(el, true), { timeout: 4000, message: 'control is reachable through clipping ancestors and takes the hit' }).toBe(true);
+  const label = await el.evaluate(node => node.getAttribute('aria-label') || node.textContent?.trim() || node.tagName);
+  try {
+    await expect.poll(() => visibleThroughClips(el, true), { timeout: 4000, message: label + ': control is reachable through clipping ancestors and takes the hit' }).toBe(true);
+  } catch (error) {
+    console.error('WP1 reachability diagnostic', JSON.stringify(await el.evaluate(node => {
+      const rect = (element: Element) => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+      const ancestors = [];
+      for (let p = node.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        ancestors.push({ tag: p.tagName, cls: p.className, rect: rect(p), overflowX: s.overflowX, overflowY: s.overflowY, scrollTop: p.scrollTop, scrollHeight: p.scrollHeight, clientHeight: p.clientHeight });
+      }
+      const r = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { rect: rect(node), viewport: [innerWidth, innerHeight], hit: hit?.outerHTML.slice(0, 300), ancestors };
+    })));
+    throw error;
+  }
 }
 
 for (const view of responsiveViews) {

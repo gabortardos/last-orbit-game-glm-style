@@ -88,7 +88,7 @@ interface PowerPickerProps {
   dispatch: (cmd: Command) => void;
 }
 
-/** Exclusive command-power pane: no power options are stacked under the hand.
+/** Adjacent command-power lane: the hand remains available while choosing.
  * Help controls remain siblings of actions. No deck/private information is read. */
 export function CommandPowerPicker({ game, viewer, bashKind, setBashKind, dispatch }: PowerPickerProps) {
   const power = activeCommandPower(game, viewer);
@@ -272,6 +272,9 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   const aliveOthers = game.players.filter((p) => p.alive && p.id !== me.id);
   const salvageOptions = salvageableDiscard(game);
   const commandPower = activeCommandPower(game, viewer);
+  const powerIdentity = me.faction === 'rustborn' || me.faction === 'kitbash' || me.faction === 'deepsight' ? me.faction : null;
+  const powerState = me.factionPowerUsed ? 'spent' : commandPower ? 'ready' : 'unavailable';
+  const powerReason = powerState === 'spent' ? 'Spent' : powerState === 'ready' ? 'Ready' : powerIdentity === 'rustborn' ? 'No salvageable discard' : powerIdentity === 'kitbash' ? (!me.hand.includes('coolant') && !me.hand.includes('hull') ? 'No Component in hand' : 'No living target') : 'Unavailable';
   const showPower = !!commandPower && powerContext !== null && powerContext.viewer === viewer && powerContext.turn === game.turnCount;
   useEffect(() => { if (!commandPower) { setPowerContext(null); setBashKind(null); } }, [commandPower]);
   const closePower = () => { setPowerContext(null); setBashKind(null); };
@@ -333,7 +336,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   });
 
   const table = (
-    <div className="table v1 lo-controls r1" data-phase={headerCtx} data-tab={tab}>
+    <div className="table v1 lo-controls r1" data-phase={headerCtx} data-tab={tab} data-power-open={showPower ? "true" : undefined}>
       {/* D-038 rung 1: the legacy WebGL solar system — mounted only while selected,
           never alongside the Master036 plate (Stage 8 exclusivity rule). */}
       {!plate && (
@@ -463,10 +466,12 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
           {myTurn && (
             <section className="panel">
               <div className="panelhead" data-power-ready={commandPower ? 'true' : undefined}>
-                {commandPower ? (
+                {powerIdentity ? (
                   <div className="lo-power-head-copy">
-                    <span>{showPower ? 'CIVILIZATION POWER' : 'YOUR HAND'}</span>
+                    <span>YOUR HAND</span>
                     <span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span>
+                    <span className="lo-power-status" data-power-state={powerState}>{FACTION_POWER[powerIdentity].name} · {powerReason}</span>
+                    <HelpTip title={FACTION_POWER_TIP[powerIdentity].title} body={FACTION_POWER_TIP[powerIdentity].body} label={`About ${FACTION_POWER_TIP[powerIdentity].title}`} />
                   </div>
                 ) : (
                   <><span>YOUR HAND</span><span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span></>
@@ -484,7 +489,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                       }
                     }}>
                     <Glyph id={showPower ? 'back' : commandPower} label="" />
-                    {showPower ? 'Back to hand' : FACTION_POWER[commandPower].name}
+                    {showPower ? 'Close power choices' : FACTION_POWER[commandPower].name}
                   </button>
                 )}
               </div>
@@ -495,26 +500,27 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   rail's browse position and DOM state survive the round trip; the
                   hidden pane is visibility:none + inert (focus-proof, scroll-keeping).
                   Lifecycle effects above own focus/scroll on every transition. */}
-              <div className="lo-swap" data-show={showPower ? 'power' : sel && selInfo ? 'inspect' : 'hand'}>
+              <div className="lo-command-workspace" data-power-open={showPower ? "true" : undefined}>
+              <div className="lo-swap" data-show={sel && selInfo ? 'inspect' : 'hand'}>
                 <div
                   data-pane="hand"
-                  ref={(el) => { handPaneRef.current = el; if (el) el.inert = showPower || !!(sel && selInfo); }}
+                  ref={(el) => { handPaneRef.current = el; if (el) el.inert = !!(sel && selInfo); }}
                 >
                   {/* Master 036 Hand 18 (Stage 2, INTEGRATION.md step 5): the authorized card
                       rail — stable keys, browse controls, roving focus. Same engine commands
                       as before; only presentation changed. */}
-                  <Hand hand={me.hand} selected={sel} onSelect={(id) => { setSelected(id); setChoosing(null); }} />
+                  <Hand hand={me.hand} selected={sel} onSelect={(id) => { closePower(); setSelected(id); setChoosing(null); }} />
                 </div>
                 <div
                   data-pane="inspect"
-                  hidden={showPower || !sel || !selInfo}
-                  ref={(el) => { inspectPaneRef.current = el; if (el) el.inert = showPower || !(sel && selInfo); }}
+                  hidden={!sel || !selInfo}
+                  ref={(el) => { inspectPaneRef.current = el; if (el) el.inert = !(sel && selInfo); }}
                 >
                   {/* Master 036 Inspection 19: full card face + rules + command options, fed
                       by commandActions/commandPicker view models that dispatch the identical
                       PLAY/END_TURN_DRAW commands the previous big viewer did. Engine feedback
                       (rejected command reasons) renders in the master's .inspect-status slot. */}
-                  {!showPower && sel && selInfo && (
+                  {sel && selInfo && (
                     <Inspection
                       card={{ id: sel, name: selInfo.name, category: CATEGORY[sel], blurb: selInfo.blurb, src: CARD_FACE[sel], timing: timingOf(sel) }}
                       count={selN}
@@ -537,11 +543,12 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                     />
                   )}
                 </div>
+              </div>
                 {showPower && (
-                  <div data-pane="power">
+                  <aside className="lo-command-power-lane" aria-label="Civilization power choices">
                     <CommandPowerPicker game={game} viewer={viewer} bashKind={bashKind}
                       setBashKind={setBashKind} dispatch={usePower} />
-                  </div>
+                  </aside>
                 )}
               </div>
 

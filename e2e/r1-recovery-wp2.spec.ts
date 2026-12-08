@@ -8,7 +8,7 @@ import { loadMenu, clearTurnOverlays } from './r1helpers';
 const names = ['Mercury', 'Venus'];
 const modules = { sunFury: true, derelicts: true };
 const make = (seed: number, faction: FactionId) =>
-  createGame({ playerCount: 2, playerNames: names, modules, seed, factions: [null, faction] });
+  createGame({ playerCount: 2, playerNames: names, modules, seed, factions: [faction, null] });
 const salvageKinds = (s: GameState) => [...new Set(s.discard.filter(c => c !== 'rupture' && c !== 'containment'))];
 type Step = { cmd: Command; state: GameState };
 
@@ -31,46 +31,42 @@ function settle(initial: GameState, first: Command): Step[] | null {
 }
 
 function marsRoute() {
-  const preferred: CardKind[] = ['coolant', 'hull', 'scan', 'slingshot', 'boarding', 'ion_surge', 'reversal', 'burn', 'flyby'];
-  for (let seed = 1; seed <= 512; seed++) {
-    let state = make(seed, 'rustborn');
-    const steps: Step[] = [];
-    for (let turn = 0; turn < 32; turn++) {
-      if (state.activePlayer === 1 && salvageKinds(state).length >= 8) return { seed, steps, state };
-      const player = state.activePlayer;
-      const kinds = salvageKinds(state);
-      let next: Step[] | null = null;
-      for (const card of preferred) {
-        if (!state.players[player].hand.includes(card) || kinds.includes(card)) continue;
-        next = settle(state, { type: 'PLAY', player, cards: [card],
-          ...(card === 'boarding' || card === 'ion_surge' ? { target: 1 - player } : {}) });
-        if (next) break;
-      }
-      next ??= settle(state, { type: 'END_TURN_DRAW', player });
-      if (!next) break;
-      steps.push(...next);
-      state = next[next.length - 1].state;
-    }
-  }
-  throw new Error('No >=8-kind Mars route in the bounded deterministic preflight');
+  const seed = 508;
+  const commands: Command[] = [
+    {type:'PLAY',player:0,cards:['scan']},{type:'END_TURN_DRAW',player:0},
+    {type:'PLAY',player:1,cards:['coolant']},{type:'PLAY',player:1,cards:['boarding'],target:0},
+    {type:'PLAY',player:1,cards:['slingshot']},{type:'PLAY',player:1,cards:['burn']},
+    {type:'PLAY',player:0,cards:['hull']},{type:'END_TURN_DRAW',player:0},
+    {type:'END_TURN_DRAW',player:1},{type:'PLAY',player:0,cards:['requisition'],target:1},
+    {type:'GIVE',player:1,card:'salvage'},{type:'PLAY',player:0,cards:['ion_surge'],target:1},
+    {type:'END_TURN_DRAW',player:0},{type:'END_TURN_DRAW',player:1},
+    {type:'PLAY',player:0,cards:['tractor'],target:1},{type:'END_TURN_DRAW',player:0},
+    {type:'PLAY',player:1,cards:['flyby']},{type:'PASS',player:0},
+    {type:'END_TURN_DRAW',player:0},{type:'END_TURN_DRAW',player:0},
+    {type:'STORM_DISCARD',player:0,card:'wind'},
+  ];
+  let state = make(seed,'rustborn');
+  const steps: Step[] = commands.map(cmd => {
+    const result = applyCommand(state,cmd);
+    if (!result.ok) throw new Error(JSON.stringify(cmd)+': '+result.error);
+    state = result.state;
+    return {cmd,state};
+  });
+  expect(state.activePlayer).toBe(0);
+  expect(salvageKinds(state)).toEqual(['scan','coolant','boarding','slingshot','burn','hull','requisition','ion_surge','tractor','flyby','wind','storm']);
+  return {seed,steps,state};
 }
-
-function opening(faction: 'kitbash' | 'deepsight') {
-  for (let seed = 1; seed <= 128; seed++) {
-    const state = make(seed, faction);
-    if (state.activePlayer !== 1) continue;
-    if (faction === 'kitbash' && !state.players[1].hand.some(k => k === 'coolant' || k === 'hull')) continue;
-    if (faction === 'deepsight' && !settle(state, { type: 'END_TURN_DRAW', player: 1 })) continue;
-    return { seed, state };
-  }
-  throw new Error('No deterministic opening for ' + faction);
+function opening(faction: 'kitbash' | 'deepsight' | 'rustborn') {
+  const seed = 9, state = make(seed,faction);
+  expect(state.activePlayer).toBe(0);
+  return {seed,state};
 }
 
 async function start(page: Page, seed: number, powerName: string) {
   await loadMenu(page, { width: 1440, height: 900 });
   await page.getByRole('button', { name: /Pass-and-play/ }).click();
   await page.locator('.v1.setup label.control', { hasText: 'Captains' }).locator('select').selectOption('2');
-  await page.locator('.seats .seat').nth(1).click();
+  await page.locator('.seats .seat').nth(0).click();
   await page.locator('.fleet-grid .fleet').filter({ hasText: powerName }).click();
   for (const box of await page.locator('.v1.setup input[type="checkbox"]').all()) await box.check();
   await page.locator('.seedrow input').fill(String(seed));
@@ -110,6 +106,9 @@ async function playStep(page: Page, step: Step) {
     await page.locator('.lo-reaction [data-action="PASS"][data-seat="' + c.player + '"]').click();
   } else if (c.type === 'END_TURN_DRAW') {
     await page.locator('[data-dock="end"]').click();
+  } else if (c.type === 'GIVE' || c.type === 'STORM_DISCARD') {
+    await page.locator('.ov-card[data-card="' + c.card + '"] button').first().click();
+    await page.locator('.ov-confirm').click();
   } else throw new Error('Unexpected route command: ' + c.type);
   await expect(page.locator('.table.r1')).toHaveAttribute('data-phase', step.state.phase);
   await clearTurnOverlays(page);
@@ -125,7 +124,7 @@ async function verifyHit(button: Locator) {
   }), { message: 'actual hit-test after scrolling to ' + await button.innerText() }).toBe(true);
 }
 
-test('WP2 Mars: long real discard pile, exclusive workspace, every option reachable, engine-equivalent salvage', async ({ page }) => {
+test('WP2 Mars: 12-kind real discard pile, adjacent workspace, every option reachable, engine-equivalent salvage', async ({ page }) => {
   test.setTimeout(180_000);
   const route = marsRoute();
   console.log('WP2 Mars route', JSON.stringify({ seed: route.seed, steps: route.steps.length, options: salvageKinds(route.state) }));
@@ -150,11 +149,15 @@ test('WP2 Mars: long real discard pile, exclusive workspace, every option reacha
   const options = page.locator('.lo-power-options [data-power-option]');
   await expect(options).toHaveCount(salvageKinds(route.state).length);
   expect(await options.evaluateAll(els => els.map(el => el.getAttribute('data-power-option')))).toEqual(salvageKinds(route.state));
-  await expect(hand).not.toBeVisible();
-  expect(await hand.evaluate(el => (el as HTMLElement).inert)).toBe(true);
-  for (const [width, height] of [[1440,900], [880,620], [844,390], [640,360], [390,844], [320,568]]) {
+  await expect(hand).toBeVisible();
+  expect(await hand.evaluate(el => (el as HTMLElement).inert)).toBe(false);
+  for (const [width, height] of [[1536,830], [1440,900], [1280,720], [880,620], [844,390], [640,360], [390,844], [320,568]]) {
     await page.setViewportSize({ width, height });
-    await expect(page.locator('.lo-swap')).toHaveAttribute('data-show', 'power');
+    await expect(page.locator('.lo-swap')).toHaveAttribute('data-show', 'hand');
+    await expect(hand).toBeVisible();
+    const h = await hand.boundingBox(), p = await page.locator('.lo-command-power-lane').boundingBox();
+    expect(h && p && (h.x+h.width <= p.x+1 || h.y+h.height <= p.y+1)).toBeTruthy();
+    await verifyHit(hand.locator('.hand-tile').first());
     for (const button of await options.all()) await verifyHit(button);
     await verifyHit(launcher);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
@@ -168,16 +171,16 @@ test('WP2 Mars: long real discard pile, exclusive workspace, every option reacha
   expect(await rail.evaluate(el => el.scrollLeft)).toBe(scrollBefore);
   await comparePublic(page, route.state);
   await launcher.click();
-  const chosen = salvageKinds(route.state).at(-1)!;
-  const expected = settle(route.state, { type: 'RUST_RUN', player: 1, card: chosen });
+  const chosen = 'scan' as const;
+  const expected = settle(route.state, { type: 'RUST_RUN', player: 0, card: chosen });
   expect(expected).not.toBeNull();
-  await options.last().click();
+  await options.filter({hasText: CARD_INFO[chosen].name}).click();
   await expect(page.locator('.table.r1')).toHaveAttribute('data-phase', expected![0].state.phase);
   await clearTurnOverlays(page);
   await comparePublic(page, expected![0].state);
   for (const step of expected!.slice(1)) await playStep(page, step);
   await expect(launcher).toHaveCount(0);
-  await expect(page.locator('.players .player').nth(1).locator('.spent')).toContainText('Salvage Run');
+  await expect(page.locator('.players .player').nth(0).locator('.spent')).toContainText('Salvage Run');
   expect(errors).toEqual([]);
 });
 
@@ -186,26 +189,26 @@ test('WP2 Earth: cancel is non-spending; target dispatch matches engine', async 
   console.log('WP2 Earth seed', seed);
   await start(page, seed, 'Kit Bash');
   const launch = page.locator('[data-power-launch="kitbash"]');
-  const component = state.players[1].hand.find(k => k === 'coolant' || k === 'hull')!;
+  const component = state.players[0].hand.find(k => k === 'coolant' || k === 'hull')!;
   const choice = page.locator('[data-power-option="' + component + '"]');
   await launch.click();
   await choice.click();
-  await expect(page.locator('[data-power-target="0"]')).toBeFocused();
+  await expect(page.locator('[data-power-target="1"]')).toBeFocused();
   await page.getByRole('button', { name: 'Cancel target selection' }).click();
   await expect(choice).toBeFocused();
   await launch.click();
   await comparePublic(page, state);
   await launch.click();
   await choice.click();
-  const expected = settle(state, { type: 'KIT_BASH', player: 1, card: component, target: 0 });
+  const expected = settle(state, { type: 'KIT_BASH', player: 0, card: component, target: 1 });
   expect(expected).not.toBeNull();
-  await page.locator('[data-power-target="0"]').click();
+  await page.locator('[data-power-target="1"]').click();
   await expect(page.locator('.table.r1')).toHaveAttribute('data-phase', expected![0].state.phase);
   await clearTurnOverlays(page);
   await comparePublic(page, expected![0].state);
   for (const step of expected!.slice(1)) await playStep(page, step);
   await expect(launch).toHaveCount(0);
-  await expect(page.locator('.players .player').nth(1).locator('.spent')).toContainText('Kit Bash');
+  await expect(page.locator('.players .player').nth(0).locator('.spent')).toContainText('Kit Bash');
 });
 
 test('WP2 Neptune: exact private snapshot and no surviving peek on other seat', async ({ page }) => {
@@ -217,14 +220,26 @@ test('WP2 Neptune: exact private snapshot and no surviving peek on other seat', 
   const peek = page.locator('.lo-scan[data-kind="deep_sight"]');
   await expect(peek).toBeVisible();
   expect(await peek.locator('.sc-card').evaluateAll(els => els.map(el => el.getAttribute('data-card')))).toEqual(state.deck.slice(0, 3));
-  const result = applyCommand(state, { type: 'DEEP_SIGHT', player: 1 });
+  const result = applyCommand(state, { type: 'DEEP_SIGHT', player: 0 });
   if (!result.ok) throw new Error(result.error);
   await peek.locator('.sc-hide').click();
   await comparePublic(page, result.state);
   await expect(page.locator('[data-power-launch="deepsight"]')).toHaveCount(0);
-  const end = settle(result.state, { type: 'END_TURN_DRAW', player: 1 });
+  const end = settle(result.state, { type: 'END_TURN_DRAW', player: 0 });
   expect(end).not.toBeNull();
   for (const step of end!) await playStep(page, step);
-  await expect(page.locator('.players .player.active strong')).toHaveText('Mercury');
+  await expect(page.locator('.players .player.active strong')).toHaveText('Venus');
   await expect(peek).toHaveCount(0);
+});
+
+test('WP2 Mars: zero and one legal option', async ({page}) => {
+  const {seed,state} = opening('rustborn');
+  await start(page,seed,'Salvage Run');
+  await expect(page.locator('[data-power-state="unavailable"]')).toContainText('No salvageable discard');
+  const steps = settle(state,{type:'PLAY',player:0,cards:['scan']});
+  expect(steps).not.toBeNull();
+  for(const step of steps!) await playStep(page,step);
+  await page.locator('[data-power-launch="rustborn"]').click();
+  await expect(page.locator('[data-power-option]')).toHaveCount(1);
+  await expect(page.locator('[data-power-option="scan"]')).toBeVisible();
 });

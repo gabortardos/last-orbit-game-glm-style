@@ -7,6 +7,8 @@ import { CAPTAIN_PORTRAIT, CARD_FACE, ENV_BACKGROUND } from './visualAssets';
 import { GLYPH } from './glyphs';
 import Glyph from './Glyph'; // Master036 Stage 9 (QA-V-074): approved pictograms replace emoji literals
 import Hand from './Hand';
+import Inspection from './Inspection';
+import { CATEGORY, timingOf } from './handModel'; // Session A (QA-V-087): read-only inspection view model
 import HelpTip from './Help'; // Master036 Stage 4: Help 28 dedicated tips (QA-V-069 contract)
 import { REACTION_HELP, overrideHelp, redirectHelp } from './helpTexts';
 import { FACTION_POWER } from './factions';
@@ -508,7 +510,27 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
   // closed by default so the legal response controls keep the primary space; the
   // reader opens it deliberately and the event head + controls stay pinned while
   // browsing (no loss of event context).
-  const [handOpen, setHandOpen] = useState(false);
+  // Scope review state to the actual authorized responder, not the turn alone.
+  const [reviewOwner, setReviewOwner] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ owner: string; card: CardKind } | null>(null);
+  const reviewRoot = useRef<HTMLDivElement>(null);
+  const lastTile = useRef<{ owner: string; card: CardKind } | null>(null);
+  const reviewKey = `${game.turnCount}:${game.pending?.initiator}:${game.pending?.reason}:${viewer}`;
+  const reviewHand = viewer !== undefined && game.phase === 'reaction' && openRespondents(game).includes(viewer)
+    ? game.players[viewer].hand : [];
+  const reviewOpen = reviewOwner === reviewKey && reviewHand.length > 0;
+  const rxSel = reviewOpen && selection?.owner === reviewKey && reviewHand.includes(selection.card) ? selection.card : null;
+  useEffect(() => {
+    if (!reviewOpen) { lastTile.current = null; return; }
+    if (rxSel) {
+      lastTile.current = { owner: reviewKey, card: rxSel };
+      reviewRoot.current?.querySelector<HTMLElement>('[data-inspect-back]')?.focus({ preventScroll: true });
+    } else if (lastTile.current?.owner === reviewKey) {
+      reviewRoot.current?.querySelector<HTMLElement>(`[data-card-id="${lastTile.current.card}"]`)?.focus({ preventScroll: true });
+      lastTile.current = null;
+    }
+  }, [reviewOpen, reviewKey, rxSel]);
+  useEffect(() => { setReviewOwner(null); setSelection(null); setRedirect(null); }, [reviewKey]);
   if (game.phase !== 'reaction' || !game.pending) return null;
   const pending = game.pending;
   const undecided = openRespondents(game); // includes a bounced-back initiator holding a live ↪️ (D-022)
@@ -519,7 +541,7 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
   const cancelled = stack % 2 === 1; // odd stack = action is cancelled
   const target = pending.target !== undefined ? game.players[pending.target] : null;
   return (
-    <section className="lo-reaction" aria-label="Reaction window">
+    <section className="lo-reaction" data-review={reviewOpen} aria-label="Reaction window">
       <header className="rx-head">
         <div>
           <p className="rx-kicker">Incoming signal · Reaction window</p>
@@ -581,10 +603,11 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
           const canFavor = isTarget && p.alive && canCourtFavor(game, id); // D-031 ♀: flips a 🤝 back at the initiator
           const canWall = isTarget && p.alive && canRingWall(game, id); // D-033 ♄: thefts die on the rings
           const canTilt = isTarget && p.alive && canAxialTilt(game, id); // D-033 ♅: attacks slide off, un-grown
-          if (solo && !humans.includes(id)) {
+          if (viewer !== undefined ? id !== viewer : solo && !humans.includes(id)) {
+            if (reviewOpen) return null; // public status is already in rx-public
             return (
               <p key={id} className="rx-muted">
-                {p.name} <Glyph id={remote ? 'network' : 'bot'} label={remote ? 'Remote captain' : 'AI captain'} />{isTarget && <> <Glyph id="target" label="Current target" /></>} — {remote ? 'answering on their screen…' : 'deciding…'}
+                {p.name} <Glyph id={humans?.includes(id) ? 'human' : remote ? 'network' : 'bot'} label={humans?.includes(id) ? 'Human captain' : remote ? 'Remote captain' : 'AI captain'} />{isTarget && <> <Glyph id="target" label="Current target" /></>} — {remote ? 'answering on their screen…' : 'deciding…'}
               </p>
             );
           }
@@ -768,17 +791,27 @@ export function ReactionOverlay({ game, dispatch, humans, remote, viewer }: {
               type="button"
               className="lo-btn"
               data-action="HAND"
-              aria-expanded={handOpen}
-              onClick={() => setHandOpen((o) => !o)}
+              aria-expanded={reviewOpen}
+              onClick={() => { setReviewOwner(reviewOpen ? null : reviewKey); setSelection(null); }}
             >
-              {handOpen ? 'Hide your hand' : `Your hand · ${game.players[viewer].hand.length} cards — browse`}
+              {reviewOpen ? 'Hide your hand' : `Your hand · ${game.players[viewer].hand.length} cards — inspect & browse`}
             </button>
           )}
         </div>
-        {handOpen && viewer !== undefined && undecided.includes(viewer) && game.players[viewer].hand.length > 0 && (
+        {reviewOpen && (
           <div className="rx-hand">
-            <div className="rx-hand-host">
-              <Hand authorized foot="Browse sideways — read only. The reaction window resolves above." hand={game.players[viewer].hand} />
+            <div className="rx-hand-host" data-show={rxSel ? 'inspect' : 'hand'} ref={reviewRoot}>
+              <div data-pane="hand" ref={(el) => { if (el) el.inert = !!rxSel; }}>
+                <Hand hand={reviewHand} selected={rxSel}
+                  onSelect={(card) => setSelection({ owner: reviewKey, card })}
+                  foot="Read only — select any card to inspect. Responses stay in the reaction controls." />
+              </div>
+              <div data-pane="inspect" hidden={!rxSel} ref={(el) => { if (el) el.inert = !rxSel; }}>
+                {rxSel && <Inspection readOnly
+                  card={{ id: rxSel, name: CARD_INFO[rxSel].name, category: CATEGORY[rxSel], blurb: CARD_INFO[rxSel].blurb, src: CARD_FACE[rxSel], timing: timingOf(rxSel) }}
+                  count={reviewHand.filter((c) => c === rxSel).length}
+                  onBack={() => setSelection(null)} />}
+              </div>
             </div>
           </div>
         )}

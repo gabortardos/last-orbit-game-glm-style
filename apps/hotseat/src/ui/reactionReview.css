@@ -1,0 +1,65 @@
+/* R1 recovery pilot: a secondary review lane, not another vertical band.
+   Only active while the current responder explicitly opens their own hand. */
+.r1 .main > .lo-reaction[data-review='true'] .rx-hand {
+  flex: 1 1 auto; min-height: 0; height: auto; max-height: none;
+  padding: 8px; border: 1px solid #6c849b; border-radius: 6px; overflow: hidden;
+}
+.r1 .lo-reaction[data-review='true'] .rx-hand-host {
+  position: relative; display: grid; height: 100%; min-height: 0; container-type: size;
+}
+.r1 .lo-reaction[data-review='true'] .rx-hand-host > [data-pane] { grid-area: 1 / 1; min-height: 0; min-width: 0; }
+.r1 .lo-reaction[data-review='true'] .rx-hand-host > [data-pane='inspect'] { display: flex; flex-direction: column; }
+.r1 .lo-reaction[data-review='true'] .rx-hand-host[data-show='inspect'] > [data-pane='hand'] { visibility: hidden; pointer-events: none; position: absolute; inset: 0; overflow: hidden; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .lo-hand { --hand-card-width: 240px; padding-top: 0; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-tools { padding: 0 0 6px; gap: 5px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-nav { gap: 5px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-nav button { min-height: 44px; padding: 4px 8px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-rail { padding: 4px 2px 8px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-tile { display: grid; grid-template-columns: 72px minmax(0,1fr); grid-template-rows: auto auto 1fr; gap: 4px 8px; padding: 5px; align-items: start; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-face { grid-column: 1; grid-row: 1 / span 3; width: 72px; height: auto; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-qty { grid-column: 2; grid-row: 1; justify-self: start; min-height: 0; padding: 2px 5px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-label { grid-column: 2; grid-row: 2; min-height: 0; padding: 0; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-label strong { white-space: normal; overflow-wrap: anywhere; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-timing { grid-column: 2; grid-row: 3; min-height: 0; padding: 0; border-top: 0; white-space: normal; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-selection { display: none; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .hand-foot { margin: 0; padding: 5px 0; font-size: 12px; line-height: 1.3; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .lo-inspection { border-top: 0; padding: 2px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-top { gap: 6px; margin-bottom: 6px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-grid { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 8px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-frame { max-width: min(100%, 260px, max(0px, calc((100cqh - 86px) / 1.4))); }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-face { max-height: none; height: auto; aspect-ratio: 5 / 7; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-copy { gap: 6px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-glyph { width: 20px; height: 20px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-heading { gap: 5px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-heading h3 { font-size: 18px; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-rules { font-size: 14px; line-height: 1.4; }
+.r1 .lo-reaction[data-review='true'] .rx-hand .inspect-meta span { font-size: 12px; padding: 3px 5px; }
+@media (min-width:1024px) and (min-height:700px) {
+  .r1 .main > .lo-reaction[data-review='true'] {
+    display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-rows: auto minmax(120px,30%) minmax(0,1fr) auto auto;
+    gap: 6px; align-items: stretch;
+  }
+  .r1 .lo-reaction[data-review='true'] > .rx-head { grid-area: 1 / 1 / 2 / 3; }
+  .r1 .lo-reaction[data-review='true'] > .rx-scroll { grid-area: 2 / 1; min-height: 120px; }
+  .r1 .lo-reaction[data-review='true'] > .rx-local { grid-area: 3 / 1; min-height: 0; max-height: none; align-content: start; }
+  .r1 .lo-reaction[data-review='true'] > .rx-hand { grid-area: 2 / 2 / 4 / 3; }
+  .r1 .lo-reaction[data-review='true'] > .rx-public { grid-area: 4 / 1 / 5 / 3; }
+  .r1 .lo-reaction[data-review='true'] > .rx-links { grid-area: 5 / 1 / 6 / 3; }
+  .r1 .lo-reaction[data-review='true'] .rx-scroll { gap: 5px; }
+  .r1 .lo-reaction[data-review='true'] .rx-event { grid-template-columns: 24px minmax(0,1fr); padding: 6px; gap: 6px; }
+  .r1 .lo-reaction[data-review='true'] .rx-event .glyph { width: 24px; height: 24px; }
+  .r1 .lo-reaction[data-review='true'] .rx-event h2, .r1 .lo-reaction[data-review='true'] .rx-outcome h2 { font-size: 14px; }
+  .r1 .lo-reaction[data-review='true'] .rx-outcome { grid-template-columns: 1fr; padding: 6px; gap: 3px; }
+  .r1 .lo-reaction[data-review='true'] .rx-stack { white-space: normal; font-size: 12px; }
+  .r1 .lo-reaction[data-review='true'] .rx-row { padding: 6px; gap: 4px; }
+  .r1 .lo-reaction[data-review='true'] .rx-actions { grid-template-columns: repeat(2,minmax(0,1fr) 40px); gap: 4px; }
+  .r1 .lo-reaction[data-review='true'] .rx-actions .lo-btn { min-height: 44px; font-size: 12px; white-space: normal; padding: 5px; }
+  .r1 .lo-reaction[data-review='true'] .rx-actions > .lo-btn[data-action='PASS'] { grid-column: span 2; }
+  .r1 .lo-reaction[data-review='true'] .rx-actions > .lo-btn[data-tone='quiet']:not([data-action]) { grid-column: 1 / -1; }
+}
+@media (max-width:1023px), (max-height:699px) {
+  .r1 .main > .lo-reaction[data-review='true'] { overflow-y: auto; }
+  .r1 .lo-reaction[data-review='true'] > .rx-scroll, .r1 .lo-reaction[data-review='true'] > .rx-local { flex: none; max-height: none; overflow: visible; }
+  .r1 .main > .lo-reaction[data-review='true'] .rx-hand { flex: none; height: 320px; }
+}

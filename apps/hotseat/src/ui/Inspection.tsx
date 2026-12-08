@@ -17,8 +17,9 @@ export interface InspectCard {
   timing: string;
 }
 
-export default function Inspection({ authorized = true, card, count, actions = [], status, picker, onBack, onAction, onChoose, onCancel }: {
+export default function Inspection({ authorized = true, readOnly = false, card, count, actions = [], status, picker, onBack, onAction, onChoose, onCancel }: {
   authorized?: boolean;
+  readOnly?: boolean;
   card?: InspectCard | null;
   count: number;
   actions?: InspectAction[];
@@ -60,7 +61,7 @@ export default function Inspection({ authorized = true, card, count, actions = [
             <h4>Card rules</h4>
             <p className="inspect-rules">{c.blurb}</p>
           </div>
-          <div className="inspect-actions">
+          {readOnly ? <p className="inspect-preview">Read only · choose your response in the reaction controls.</p> : <div className="inspect-actions">
             <h4>Command options</h4>
             {actions.map((a) => (
               <button
@@ -75,8 +76,8 @@ export default function Inspection({ authorized = true, card, count, actions = [
               </button>
             ))}
             {status ? <p className="inspect-status">{status}</p> : null}
-          </div>
-          {picker ? (
+          </div>}
+          {!readOnly && picker ? (
             <section className="inspect-picker" aria-label={picker.title}>
               <h4>{picker.title}</h4>
               <div className="inspect-choice-list">

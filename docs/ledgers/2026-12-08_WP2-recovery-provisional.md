@@ -18,3 +18,5 @@ verdict: INCOMPLETE
 Private screenshots remain outside the public repository. No production merge or deployment authorized by this recovery checklist.
 
 Initial exclusive-pane revision 75d56194 passed CI (185 Vitest, 20 validator, 58 assets, typecheck, build; run 48178681651), but was superseded because the hand must remain available alongside the choices. Do not treat that run as verification of the corrected candidate.
+
+2026-12-09: revision 5e18074339c4eedaa1e8e0f6131c717dd52189e5 CI 48180482843: typecheck, unit suite, build PASS; browser 15/16 PASS (12 WP1, Earth, Neptune, Mars zero/one). Mars seed 508 engine trace verified, browser stopped at GIVE before long picker: test clicked first button (HelpTip) instead of accessible Select one button, leaving confirmation disabled. Corrected test locator, added selection/enable assertions and bounded action timeout. No production changes or assertion removal. Long-picker geometry still NOT_RUN; full acceptance remains INCOMPLETE.

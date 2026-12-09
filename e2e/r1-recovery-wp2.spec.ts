@@ -107,8 +107,13 @@ async function playStep(page: Page, step: Step) {
   } else if (c.type === 'END_TURN_DRAW') {
     await page.locator('[data-dock="end"]').click();
   } else if (c.type === 'GIVE' || c.type === 'STORM_DISCARD') {
-    await page.locator('.ov-card[data-card="' + c.card + '"] button').first().click();
-    await page.locator('.ov-confirm').click();
+    const card = page.locator('.ov-card[data-card="' + c.card + '"]');
+    const select = card.getByRole('button', {name: /^Select one /});
+    await select.click({timeout: 5000});
+    await expect(select).toHaveAttribute('aria-pressed', 'true', {timeout: 5000});
+    const confirm = page.locator('.ov-confirm');
+    await expect(confirm).toBeEnabled({timeout: 5000});
+    await confirm.click({timeout: 5000});
   } else throw new Error('Unexpected route command: ' + c.type);
   await expect(page.locator('.table.r1')).toHaveAttribute('data-phase', step.state.phase);
   await clearTurnOverlays(page);
@@ -125,7 +130,8 @@ async function verifyHit(button: Locator) {
 }
 
 test('WP2 Mars: 12-kind real discard pile, adjacent workspace, every option reachable, engine-equivalent salvage', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(5000);
   const route = marsRoute();
   console.log('WP2 Mars route', JSON.stringify({ seed: route.seed, steps: route.steps.length, options: salvageKinds(route.state) }));
   // Independently replay the planned commands and compare the entire deterministic result.

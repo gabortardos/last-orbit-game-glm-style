@@ -1,4 +1,8 @@
 # NOW — Current Status (update every work session; most recent on top; every entry must state the dev-plan step executed and what remains — Gábor's standing request, 2026-10-25)
+## WP2 recovery — visual review of focused gate; residual matrix candidate — 2026-12-09
+
+Owner-operated 4/4 browser cases PASS 44.2s, zero retries at 451736eda62e32a5eba805e196700631a9e44e45; 21 private screenshots reviewed. Original hand/power overlap resolved in reviewed cases; compact review marker visually obstructs some content and part of the 640x360 End turn button. Separate correction remains required; no removal of private-build marker. Nine civilization/Classic opening matrix checks added, execution pending. Preserve current green checkpoint and route seeds. Full independent acceptance, original contract inventory, network/zoom and broader reaction/draw checks remain open. No mechanics/art/production merge.
+
 ## WP2 recovery — focused technical gate GREEN, acceptance OPEN — 2026-12-09
 
 Verified candidate `2c26ab4d7686b1619c77a6c790b1e084a865d293` on isolated branch `openai/wp2-power-workspace-recovery`, draft PR #1. GitHub Actions run 48383954860: 185/185 unit, 20/20 validator, 58/58 assets, typecheck/build, 16/16 focused browser (12 WP1 + 4 WP2). Mars seed 508 with 12 discard kinds hit-testable across all eight viewport sizes, real salvage dispatch; Earth cancel/target and Neptune private peek verified. No engine/server/art changes. Original contract unavailable, full all-faction/Classic and online/zoom/independent visual and owner acceptance still open. Next: collect private opt-in WP2 screenshots and complete remaining acceptance scope. Timer changes remain separate. See provisional ledger.

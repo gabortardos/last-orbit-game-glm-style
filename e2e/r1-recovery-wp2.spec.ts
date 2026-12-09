@@ -7,7 +7,7 @@ import { loadMenu, clearTurnOverlays } from './r1helpers';
 // computes a legal route before any browser interactions.
 const names = ['Mercury', 'Venus'];
 const modules = { sunFury: true, derelicts: true };
-const make = (seed: number, faction: FactionId) =>
+const make = (seed: number, faction: FactionId | null) =>
   createGame({ playerCount: 2, playerNames: names, modules, seed, factions: [faction, null] });
 const salvageKinds = (s: GameState) => [...new Set(s.discard.filter(c => c !== 'rupture' && c !== 'containment'))];
 type Step = { cmd: Command; state: GameState };
@@ -275,3 +275,92 @@ test('WP2 Mars: zero and one legal option', async ({page}) => {
   await expect(page.locator('[data-power-option="scan"]')).toBeVisible();
   await captureWp2(page, 'mars-single-option');
 });
+
+
+// Phase-aware opening matrix: every civilization and Classic uses a real
+// seeded hotseat game. No injected state, no bots. This supplements (does not
+// substitute for) the existing engine tests for reaction/draw powers.
+const fleets: Array<{ faction: FactionId | null; label: string; command: 'ready' | 'unavailable' | 'none' }> = [
+  { faction: null, label: 'Classic', command: 'none' },
+  { faction: 'flareskip', label: 'Flare Skip', command: 'none' },
+  { faction: 'courtier', label: 'Court Favor', command: 'none' },
+  { faction: 'rustborn', label: 'Salvage Run', command: 'unavailable' },
+  { faction: 'stormkin', label: 'Storm Shout', command: 'none' },
+  { faction: 'kitbash', label: 'Kit Bash', command: 'ready' },
+  { faction: 'ringwall', label: 'Ringwall', command: 'none' },
+  { faction: 'axialtilt', label: 'Axial Tilt', command: 'none' },
+  { faction: 'deepsight', label: 'Deep Sight', command: 'ready' },
+];
+for (const fleet of fleets) {
+  test('WP2 opening matrix: ' + fleet.label + ' preserves command hand, phase and Help', async ({page}) => {
+    test.setTimeout(30_000);
+    page.setDefaultTimeout(5000);
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    const state = make(9, fleet.faction);
+    expect(state.activePlayer).toBe(0);
+    await start(page, 9, fleet.label);
+    await comparePublic(page, state);
+    const roster = page.locator('.players .player').first();
+    const launch = page.locator('[data-power-launch]');
+    const status = page.locator('[data-power-state]');
+    if (fleet.faction) {
+      await expect(roster.locator('.ready')).toContainText(fleet.label);
+      const help = roster.locator('.lo-help-trigger');
+      await help.click();
+      const tip = page.locator('.lo-help-tip:popover-open');
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText(fleet.label);
+      await page.keyboard.press('Escape');
+      await expect(tip).toHaveCount(0);
+    } else {
+      await expect(roster.locator('.ready, .spent')).toHaveCount(0);
+    }
+    await expect(page.locator('.lo-command-power-lane')).toHaveCount(0);
+    if (fleet.command === 'ready') {
+      await expect(status).toHaveAttribute('data-power-state', 'ready');
+      await expect(launch).toHaveAttribute('data-power-launch', fleet.faction!);
+      await launch.click();
+      await expect(page.locator('.lo-command-power-lane')).toBeVisible();
+      await expect(page.locator('.main .lo-hand')).toBeVisible();
+      const headerHelp = page.locator('.lo-power-head-copy .lo-help-trigger');
+      await headerHelp.click();
+      await expect(page.locator('.lo-help-tip:popover-open')).toContainText(fleet.label);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.lo-help-tip:popover-open')).toHaveCount(0);
+    } else {
+      await expect(launch).toHaveCount(0);
+      if (fleet.command === 'unavailable') {
+        await expect(status).toHaveAttribute('data-power-state','unavailable');
+        await expect(status).toContainText('No salvageable discard');
+      } else {
+        await expect(status).toHaveCount(0);
+      }
+    }
+    const tiles = page.locator('.main .hand-tile');
+    const ids = [...new Set(state.players[0].hand)];
+    expect(await tiles.evaluateAll(els => els.map(el => el.getAttribute('data-card-id')))).toEqual(ids);
+    await tiles.first().focus();
+    for (let i=0; i<ids.length; i++) {
+      if (i) await page.keyboard.press('ArrowRight');
+      await expect(tiles.nth(i)).toBeFocused();
+      await verifyHit(tiles.nth(i));
+    }
+    await page.keyboard.press('Enter');
+    const inspection = page.locator('.main .lo-inspection');
+    await expect(inspection).toBeVisible();
+    await expect(page.locator('.lo-command-power-lane')).toHaveCount(0);
+    await expect(inspection.locator('.inspect-rules')).not.toBeEmpty();
+    const face = inspection.locator('.inspect-face');
+    await expect.poll(() => face.evaluate(el => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0)).toBe(true);
+    const back = inspection.locator('[data-inspect-back]');
+    await expect(back).toBeFocused();
+    await back.click();
+    await expect(inspection).toHaveCount(0);
+    await expect(tiles.last()).toBeFocused();
+    await comparePublic(page, state);
+    await expect(page.locator('[data-dock="end"]')).toBeEnabled();
+    await captureWp2(page, 'opening-' + (fleet.faction ?? 'classic'));
+    expect(errors).toEqual([]);
+  });
+}

@@ -126,7 +126,19 @@ async function verifyHit(button: Locator) {
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return r.width > 0 && r.height > 0 && !!hit && (hit === el || el.contains(hit));
-  }), { message: 'actual hit-test after scrolling to ' + await button.innerText() }).toBe(true);
+  }), { message: 'actual hit-test after scrolling to ' + await button.innerText() }).toBe(true).catch(async error => {
+    console.log('WP2 hit-test diagnostics', JSON.stringify(await button.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      const ancestors = [];
+      for(let p: Element | null = el; p; p = p.parentElement) {
+        const b=p.getBoundingClientRect(), s=getComputedStyle(p);
+        ancestors.push({tag:p.tagName, cls:p.className, rect:{x:b.x,y:b.y,w:b.width,h:b.height},overflow:s.overflow,scrollHeight:p.scrollHeight,clientHeight:p.clientHeight,scrollTop:p.scrollTop});
+      }
+      return {viewport:[innerWidth,innerHeight],hit:hit?.outerHTML.slice(0,400),ancestors};
+    })));
+    throw error;
+  });
 }
 
 test('WP2 Mars: 12-kind real discard pile, adjacent workspace, every option reachable, engine-equivalent salvage', async ({ page }) => {

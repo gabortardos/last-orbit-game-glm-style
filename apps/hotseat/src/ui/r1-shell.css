@@ -782,3 +782,20 @@
   .r1[data-power-open='true'] .main > .panel { max-height:none; overflow:visible; }
   .r1[data-power-open='true'] .lo-command-workspace { padding-bottom:64px; }
 }
+
+/* WP2 narrow command picker: the fixed shell + wrapping power header can
+   leave too little vertical space for the actual hand tile at 320x568.
+   Match the short-screen reflow principle: the document owns vertical
+   navigation; the hand rail stays horizontal and options stay contained.
+   Scoped to an open power lane, so ordinary hand and WP1 reaction layouts
+   retain their existing height budgets. */
+@media (max-width: 360px) {
+  .v1.r1[data-power-open='true'] { height:auto; min-height:100dvh; overflow:visible; grid-template-rows:auto auto auto auto; padding-bottom:64px; }
+  .r1[data-power-open='true'] .layout { grid-template-rows:auto auto; align-items:start; }
+  .r1[data-power-open='true'] .main { container-type:inline-size; overflow:visible; }
+  .r1[data-power-open='true'] .main > .panel { flex:none; max-height:none; overflow:visible; }
+  .r1[data-power-open='true'] .main .panelhead { position:relative; }
+  .r1[data-power-open='true'] .lo-command-workspace > .lo-swap > [data-pane='hand'] { overflow-y:visible; }
+  .r1[data-power-open='true'] .lo-command-workspace :is(button,[tabindex='0']) { scroll-margin-block:8px 64px; }
+  .r1[data-power-open='true'] .lo-dock { position:relative; }
+}

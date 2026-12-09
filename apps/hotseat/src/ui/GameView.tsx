@@ -1,4 +1,4 @@
-import { Suspense, lazy, Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CARD_INFO } from '@last-orbit/game-core';
 import type { CardKind, Command, FactionId, MatchReport } from '@last-orbit/game-core';
 
@@ -64,6 +64,109 @@ const FACTION_CHIP: Record<FactionId, { label: string; title: string }> = {
   },
 };
 
+/** WP2 recovery: presentation eligibility only. The existing engine is still
+ * the sole authority for commands, outcomes, spending and private projection. */
+type CommandPower = 'rustborn' | 'kitbash' | 'deepsight';
+const salvageableDiscard = (game: ClientGame) =>
+  [...new Set(game.discard.filter(c => c !== 'rupture' && c !== 'containment'))];
+
+export function activeCommandPower(game: ClientGame, viewer: number): CommandPower | null {
+  const me = game.players[viewer];
+  if (!me?.alive || me.factionPowerUsed || game.phase !== 'command' || game.activePlayer !== viewer) return null;
+  if (me.faction === 'rustborn' && salvageableDiscard(game).length > 0) return 'rustborn';
+  if (me.faction === 'kitbash' && (me.hand.includes('coolant') || me.hand.includes('hull'))
+      && game.players.some(p => p.alive && p.id !== viewer)) return 'kitbash';
+  if (me.faction === 'deepsight') return 'deepsight';
+  return null;
+}
+
+interface PowerPickerProps {
+  game: ClientGame;
+  viewer: number;
+  bashKind: CardKind | null;
+  setBashKind: (card: CardKind | null) => void;
+  dispatch: (cmd: Command) => void;
+}
+
+/** Adjacent command-power lane: the hand remains available while choosing.
+ * Help controls remain siblings of actions. No deck/private information is read. */
+export function CommandPowerPicker({ game, viewer, bashKind, setBashKind, dispatch }: PowerPickerProps) {
+  const power = activeCommandPower(game, viewer);
+  const me = game.players[viewer];
+  const component = power === 'kitbash' && (bashKind === 'coolant' || bashKind === 'hull')
+    && me.hand.includes(bashKind) ? bashKind : null;
+  const root = useRef<HTMLDivElement | null>(null);
+  const previousComponent = useRef<CardKind | null>(null);
+  useEffect(() => {
+    if (component) {
+      const options = root.current?.querySelector<HTMLElement>('.lo-power-options');
+      if (options) options.scrollTop = 0;
+      root.current?.querySelector<HTMLElement>('[data-power-target]')?.focus({ preventScroll: true });
+    }
+    else if (previousComponent.current) root.current?.querySelector<HTMLElement>(
+      '[data-power-option="' + previousComponent.current + '"]'
+    )?.focus();
+    previousComponent.current = component;
+  }, [component]);
+  if (!power) return null;
+  const name = FACTION_POWER[power].name;
+  return (
+    <div ref={root} className="lo-power-workspace" data-power-kind={power}>
+      <div className="lo-power-intro">
+        <h2><Glyph id={power} label="" /> {name}</h2>
+        <p>{FACTION_POWER[power].blurb} Once per match.</p>
+      </div>
+      <div className="chooser lo-power-options" role="region" aria-label={name + ' options'} tabIndex={0}>
+        {power === 'rustborn' && salvageableDiscard(game).map(k => {
+          const tip = salvageRunHelp(k);
+          return (
+            <div className="lo-power-option" key={k}>
+              <button type="button" className="mini lo-btn flarebtn" data-power-option={k}
+                onClick={() => dispatch({ type: 'RUST_RUN', player: viewer, card: k })}>
+                <Glyph id={k} label="" /> {CARD_INFO[k].name}
+              </button>
+              <HelpTip title={tip.title} body={tip.body} label={'About ' + tip.title} />
+            </div>
+          );
+        })}
+        {power === 'kitbash' && !component && (['coolant', 'hull'] as const).filter(k => me.hand.includes(k)).map(k => {
+          const tip = kitBashHelp(k);
+          return (
+            <div className="lo-power-option" key={k}>
+              <button type="button" className="mini lo-btn flarebtn" data-power-option={k}
+                onClick={() => setBashKind(k)}>
+                <Glyph id={k} label="" /> {CARD_INFO[k].name}
+              </button>
+              <HelpTip title={tip.title} body={tip.body} label={'About ' + tip.title} />
+            </div>
+          );
+        })}
+        {power === 'kitbash' && component && (
+          <>
+            <span className="hint">Siphon from a captain using {CARD_INFO[component].name}:</span>
+            {game.players.filter(p => p.alive && p.id !== me.id).map(p => (
+              <button type="button" key={p.id} className="mini lo-btn flarebtn" data-power-target={p.id}
+                onClick={() => dispatch({ type: 'KIT_BASH', player: viewer, card: component, target: p.id })}>
+                {p.name} ({handSize(game, p.id)})
+              </button>
+            ))}
+            <button type="button" className="lo-btn" data-tone="quiet" onClick={() => setBashKind(null)}>Cancel target selection</button>
+          </>
+        )}
+        {power === 'deepsight' && (
+          <div className="lo-power-option">
+            <button type="button" className="mini lo-btn flarebtn" data-power-option="look"
+              onClick={() => dispatch({ type: 'DEEP_SIGHT', player: viewer })}>
+              <Glyph id="deepsight" label="" /> Look
+            </button>
+            <HelpTip title={DEEP_SIGHT_HELP.title} body={DEEP_SIGHT_HELP.body} label={'About ' + DEEP_SIGHT_HELP.title} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 interface Props {
   game: ClientGame; // local GameState OR an online per-seat snapshot (same layout)
   viewer: number; // whose eyes we render through (solo vs AI: always the human's seat)
@@ -93,6 +196,9 @@ interface Props {
 export default function GameView({ game, viewer, humans, dispatch, error, report, onNewGame, remote, privacy = false, blocked = false, connected = true }: Props) {
   const [choosing, setChoosing] = useState<CardKind[] | null>(null); // play awaiting target/salvage
   const [bashKind, setBashKind] = useState<CardKind | null>(null); // D-033 🌍 Kit Bash: which Component, then which victim
+  const [powerContext, setPowerContext] = useState<{ viewer: number; turn: number } | null>(null);
+  const powerLaunchRef = useRef<HTMLButtonElement | null>(null);
+  const wasPower = useRef(false);
   const [selected, setSelected] = useState<CardKind | null>(null); // approved deck: select a card → read it → act
   const [muted, setMuted] = useState(isMuted());
   /** Stage 7 (D-051): ONE authorized Reference dialog serves briefing + codex (+ cards),
@@ -158,13 +264,21 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   }, []);
   // R1-A04 scroll-state lifecycle: a new command phase (draw/viewer change)
   // restores the meaningful default — the plain hand view, no stale picker.
-  useEffect(() => { setSelected(null); setChoosing(null); setBashKind(null); }, [game.turnCount, viewer, myTurn]);
+  useEffect(() => { setSelected(null); setChoosing(null); setBashKind(null); setPowerContext(null); }, [game.turnCount, viewer, myTurn]);
   const handPaneRef = useRef<HTMLDivElement | null>(null);
   const inspectPaneRef = useRef<HTMLDivElement | null>(null);
   const prevSel = useRef<CardKind | null>(null);
   const rupturesLeft = game.config.playerCount - 1 - game.rupturesOutOfGame;
   const aliveOthers = game.players.filter((p) => p.alive && p.id !== me.id);
-  const salvageOptions = [...new Set(game.discard.filter((c) => c !== 'rupture' && c !== 'containment'))];
+  const salvageOptions = salvageableDiscard(game);
+  const commandPower = activeCommandPower(game, viewer);
+  const powerIdentity = me.faction === 'rustborn' || me.faction === 'kitbash' || me.faction === 'deepsight' ? me.faction : null;
+  const powerState = me.factionPowerUsed ? 'spent' : commandPower ? 'ready' : 'unavailable';
+  const powerReason = powerState === 'spent' ? 'Spent' : powerState === 'ready' ? 'Ready' : powerIdentity === 'rustborn' ? 'No salvageable discard' : powerIdentity === 'kitbash' ? (!me.hand.includes('coolant') && !me.hand.includes('hull') ? 'No Component in hand' : 'No living target') : 'Unavailable';
+  const showPower = !!commandPower && powerContext !== null && powerContext.viewer === viewer && powerContext.turn === game.turnCount;
+  useEffect(() => { if (!commandPower) { setPowerContext(null); setBashKind(null); } }, [commandPower]);
+  const closePower = () => { setPowerContext(null); setBashKind(null); };
+  const usePower = (cmd: Command) => { dispatch(cmd); closePower(); };
   const topDiscard = game.discard.length > 0 ? game.discard[game.discard.length - 1] : null;
   const sel = selected && me.hand.includes(selected) ? selected : null;
   const selInfo = sel ? CARD_INFO[sel] : null;
@@ -173,6 +287,11 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   // focused (full artwork + rules + actions visible without scrolling); going
   // back restores focus to the exact tile the reader was inspecting.
   useEffect(() => {
+    if (showPower) { wasPower.current = true; prevSel.current = null; return; }
+    if (wasPower.current) {
+      wasPower.current = false;
+      if (myTurn) (powerLaunchRef.current ?? handPaneRef.current?.querySelector<HTMLElement>('[data-card-id]'))?.focus({ preventScroll: true });
+    }
     if (sel && selInfo) {
       inspectPaneRef.current?.querySelector<HTMLElement>('[data-inspect-back]')?.focus({ preventScroll: true });
       const panel = inspectPaneRef.current?.closest('.panel');
@@ -181,7 +300,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
       handPaneRef.current?.querySelector<HTMLElement>(`[data-card-id='${prevSel.current}']`)?.focus({ preventScroll: true });
     }
     prevSel.current = sel;
-  }, [sel, selInfo]);
+  }, [sel, selInfo, showPower, myTurn]);
 
   const play = (cards: CardKind[], target?: number, salvageKind?: CardKind) => {
     dispatch({ type: 'PLAY', player: viewer, cards, target, salvageKind });
@@ -217,7 +336,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
   });
 
   const table = (
-    <div className="table v1 lo-controls r1" data-phase={headerCtx} data-tab={tab}>
+    <div className="table v1 lo-controls r1" data-phase={headerCtx} data-tab={tab} data-power-open={showPower ? "true" : undefined}>
       {/* D-038 rung 1: the legacy WebGL solar system — mounted only while selected,
           never alongside the Master036 plate (Stage 8 exclusivity rule). */}
       {!plate && (
@@ -346,7 +465,34 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
         <main className="main">
           {myTurn && (
             <section className="panel">
-              <div className="panelhead"><span>YOUR HAND</span><span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span></div>
+              <div className="panelhead" data-power-ready={commandPower ? 'true' : undefined}>
+                {powerIdentity ? (
+                  <div className="lo-power-head-copy">
+                    <span>YOUR HAND</span>
+                    <span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span>
+                    <span className="lo-power-status" data-power-state={powerState}>{FACTION_POWER[powerIdentity].name} · {powerReason}</span>
+                    <HelpTip title={FACTION_POWER_TIP[powerIdentity].title} body={FACTION_POWER_TIP[powerIdentity].body} label={`About ${FACTION_POWER_TIP[powerIdentity].title}`} />
+                  </div>
+                ) : (
+                  <><span>YOUR HAND</span><span className="small">{me.name.toUpperCase()} · {me.hand.length} CARDS</span></>
+                )}
+                {commandPower && (
+                  <button type="button" ref={powerLaunchRef} className="lo-btn lo-power-launch"
+                    data-power-launch={commandPower} aria-expanded={showPower}
+                    onClick={() => {
+                      if (showPower) closePower();
+                      else {
+                        setSelected(null); setChoosing(null); setBashKind(null);
+                        setPowerContext({ viewer, turn: game.turnCount });
+                        const panel = handPaneRef.current?.closest('.panel');
+                        if (panel) panel.scrollTop = 0;
+                      }
+                    }}>
+                    <Glyph id={showPower ? 'back' : commandPower} label="" />
+                    {showPower ? 'Close power choices' : FACTION_POWER[commandPower].name}
+                  </button>
+                )}
+              </div>
 
               {/* R1-A04: hand and inspection are an INTENTIONAL REPLACEMENT VIEW inside
                   the center workspace (the stacked variant cropped card tops under the
@@ -354,6 +500,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   rail's browse position and DOM state survive the round trip; the
                   hidden pane is visibility:none + inert (focus-proof, scroll-keeping).
                   Lifecycle effects above own focus/scroll on every transition. */}
+              <div className="lo-command-workspace" data-power-open={showPower ? "true" : undefined}>
               <div className="lo-swap" data-show={sel && selInfo ? 'inspect' : 'hand'}>
                 <div
                   data-pane="hand"
@@ -362,7 +509,7 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   {/* Master 036 Hand 18 (Stage 2, INTEGRATION.md step 5): the authorized card
                       rail — stable keys, browse controls, roving focus. Same engine commands
                       as before; only presentation changed. */}
-                  <Hand hand={me.hand} selected={sel} onSelect={(id) => { setSelected(id); setChoosing(null); }} />
+                  <Hand hand={me.hand} selected={sel} onSelect={(id) => { closePower(); setSelected(id); setChoosing(null); }} />
                 </div>
                 <div
                   data-pane="inspect"
@@ -397,83 +544,13 @@ export default function GameView({ game, viewer, humans, dispatch, error, report
                   )}
                 </div>
               </div>
-
-
-              {/* D-031 ♂ Mars: once-per-match free grab from the discard pile, opened as a
-                  reaction window so one 📡 can cancel it (the run is spent either way). */}
-              {me.faction === 'rustborn' && !me.factionPowerUsed && salvageOptions.length > 0 && (
-                <div className="chooser">
-                  <span className="hint">♂ Salvage Run — take from discard, free (once per match; a 📡 can cancel it):</span>
-                  {salvageOptions.map((k) => {
-                    const tip = salvageRunHelp(k);
-                    return (
-                      <Fragment key={`rust-${k}`}>
-                        <button
-                          className="mini lo-btn flarebtn"
-                          onClick={() => dispatch({ type: 'RUST_RUN', player: viewer, card: k })}
-                        >
-                          {/* QA-V-074: the approved glyph, not the engine's CARD_INFO emoji data. */}
-                          <Glyph id={k} label="" /> {CARD_INFO[k].name}
-                        </button>
-                        <HelpTip title={tip.title} body={tip.body} label={`About ${tip.title}`} />
-                      </Fragment>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* D-033 🌍 Earth: one Component counts as a full pair — the siphon opens a normal
-                  reaction window (📡-able, ↪️-able), and the bash burns even if cancelled. */}
-              {me.faction === 'kitbash' && !me.factionPowerUsed && !bashKind && (
-                <div className="chooser">
-                  <span className="hint">🌍 Kit Bash — one Component as a full pair (once per match; 📡-able):</span>
-                  {(['coolant', 'hull'] as const).filter((k) => me.hand.includes(k)).map((k) => {
-                    const tip = kitBashHelp(k);
-                    return (
-                      <Fragment key={`bash-${k}`}>
-                        <button
-                          className="mini lo-btn flarebtn"
-                          onClick={() => setBashKind(k)}
-                        >
-                          {/* QA-V-074: the approved glyph, not the engine's CARD_INFO emoji data. */}
-                          <Glyph id={k} label="" /> {CARD_INFO[k].name}
-                        </button>
-                        <HelpTip title={tip.title} body={tip.body} label={`About ${tip.title}`} />
-                      </Fragment>
-                    );
-                  })}
-                </div>
-              )}
-              {bashKind && (
-                <div className="chooser">
-                  <span className="hint">🌍 Kit Bash — siphon from (once per match; 📡-able):</span>
-                  {aliveOthers.map((p) => (
-                    <button
-                      key={`bash-at-${p.id}`}
-                      className="mini lo-btn flarebtn"
-                      onClick={() => { dispatch({ type: 'KIT_BASH', player: viewer, card: bashKind, target: p.id }); setBashKind(null); }}
-                    >
-                      {p.name} ({handSize(game, p.id)})
-                    </button>
-                  ))}
-                  <button className="ghost" onClick={() => setBashKind(null)}>Cancel</button>
-                </div>
-              )}
-
-              {/* D-033 ♆ Neptune: a free private top-3 peek during your own Command Phase.
-                  No reaction window — the peek itself is instant and private. */}
-              {me.faction === 'deepsight' && !me.factionPowerUsed && (
-                <div className="chooser">
-                  <span className="hint">♆ Deep Sight — peek at the top 3 cards, free (once per match):</span>
-                  <button
-                    className="mini lo-btn flarebtn"
-                    onClick={() => dispatch({ type: 'DEEP_SIGHT', player: viewer })}
-                  >
-                    🔭 Look
-                  </button>
-                  <HelpTip title={DEEP_SIGHT_HELP.title} body={DEEP_SIGHT_HELP.body} label={`About ${DEEP_SIGHT_HELP.title}`} />
-                </div>
-              )}
+                {showPower && (
+                  <aside className="lo-command-power-lane" aria-label="Civilization power choices">
+                    <CommandPowerPicker game={game} viewer={viewer} bashKind={bashKind}
+                      setBashKind={setBashKind} dispatch={usePower} />
+                  </aside>
+                )}
+              </div>
 
               {/* R1 stable shell: the End action + command copy moved to the persistent
                   dock row below — rejected-command feedback stays with the hand. */}

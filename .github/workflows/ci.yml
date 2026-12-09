@@ -18,3 +18,17 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  # Branch-scoped recovery check. Private screenshots stay on the ephemeral runner.
+  wp2-browser:
+    if: github.event_name == 'pull_request' && github.head_ref == 'openai/wp2-power-workspace-recovery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: google-chrome --version
+      - run: npm run e2e -- e2e/r1-recovery-wp2.spec.ts e2e/r1-recovery-wp1.spec.ts --workers=1

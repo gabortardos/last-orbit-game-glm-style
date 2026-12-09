@@ -748,3 +748,54 @@
    scrolling. */
 .r1 .lo-scan { grid-template-rows: auto auto auto minmax(min-content, 1fr) auto; }
 .r1 .lo-scan .sc-art { max-height: max(80px, min(34vh, calc(100dvh - 600px))); width: auto; max-width: 100%; object-fit: contain; }
+
+/* WP2: dedicated adjacent selection lane; the hand remains actionable.
+   On compact screens the two regions reflow into deliberate panel scrolling. */
+.r1 .lo-power-head-copy { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; flex:1; }
+.r1 .lo-power-status { font-size:11px; letter-spacing:normal; text-transform:none; color:#e5c08b; }
+.r1 .lo-power-head-copy .lo-help-trigger { flex:none; margin:0; }
+.r1 .lo-power-launch { flex:0 0 auto; max-width:48%; min-height:44px; padding:5px 9px; font-size:12px; letter-spacing:normal; text-transform:none; }
+.r1 .lo-power-launch .glyph { width:18px; height:18px; flex:none; }
+.r1 .lo-command-workspace { display:flex; flex:1; min-height:0; min-width:0; }
+.r1 .lo-command-workspace[data-power-open='true'] { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,42%); gap:8px; }
+.r1 .lo-command-workspace[data-power-open='true'] > .lo-swap > [data-pane='hand'] { overflow-y:auto; overscroll-behavior:contain; }
+.r1 .lo-command-workspace[data-power-open='true'] .lo-hand { --hand-card-width:clamp(84px,calc((100cqh - 270px) / 1.4),165px); }
+.r1 .lo-command-power-lane { display:flex; min-height:0; min-width:0; border-left:1px solid #2c4357; overflow:hidden; }
+.r1 .lo-power-workspace { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; }
+.r1 .lo-power-intro { flex:none; padding:8px 8px 4px; }
+.r1 .lo-power-intro h2 { margin:0 0 4px; font-size:16px; }
+.r1 .lo-power-intro h2 .glyph { width:20px; height:20px; vertical-align:middle; }
+.r1 .lo-power-intro p { margin:0; font-size:12px; overflow-wrap:anywhere; }
+.r1 .lo-power-workspace .lo-power-options { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; align-items:start; flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; padding:8px; gap:8px; scrollbar-width:thin; }
+.r1 .lo-power-option { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px; min-width:0; }
+.r1 .lo-power-options button.lo-btn { min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+.r1 .lo-power-options:focus-visible { outline:2px solid #e5c08b; outline-offset:-2px; }
+@media (max-width: 760px), (max-height: 500px) {
+  .r1 .lo-command-workspace[data-power-open='true'] { flex:none; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto; }
+  .r1 .lo-command-workspace[data-power-open='true'] > .lo-swap { min-height:180px; }
+  .r1 .lo-command-workspace[data-power-open='true'] .lo-hand { --hand-card-width:112px; }
+  .r1 .lo-command-power-lane { border-left:0; border-top:1px solid #2c4357; min-height:240px; max-height:320px; }
+  .r1 .lo-power-intro { padding:6px 8px 4px; }
+}
+@media (max-height: 500px) {
+  .r1[data-power-open='true'] .main { container-type:inline-size; }
+  .r1[data-power-open='true'] .main > .panel { max-height:none; overflow:visible; }
+  .r1[data-power-open='true'] .lo-command-workspace { padding-bottom:64px; }
+}
+
+/* WP2 narrow command picker: the fixed shell + wrapping power header can
+   leave too little vertical space for the actual hand tile at 320x568.
+   Match the short-screen reflow principle: the document owns vertical
+   navigation; the hand rail stays horizontal and options stay contained.
+   Scoped to an open power lane, so ordinary hand and WP1 reaction layouts
+   retain their existing height budgets. */
+@media (max-width: 360px) {
+  .v1.r1[data-power-open='true'] { height:auto; min-height:100dvh; overflow:visible; grid-template-rows:auto auto auto auto; padding-bottom:64px; }
+  .r1[data-power-open='true'] .layout { grid-template-rows:auto auto; align-items:start; }
+  .r1[data-power-open='true'] .main { container-type:inline-size; overflow:visible; }
+  .r1[data-power-open='true'] .main > .panel { flex:none; max-height:none; overflow:visible; }
+  .r1[data-power-open='true'] .main .panelhead { position:relative; }
+  .r1[data-power-open='true'] .lo-command-workspace > .lo-swap > [data-pane='hand'] { overflow-y:visible; }
+  .r1[data-power-open='true'] .lo-command-workspace :is(button,[tabindex='0']) { scroll-margin-block:8px 64px; }
+  .r1[data-power-open='true'] .lo-dock { position:relative; }
+}

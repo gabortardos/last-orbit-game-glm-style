@@ -1,5 +1,9 @@
 # NOW — Current Status (update every work session; most recent on top; every entry must state the dev-plan step executed and what remains — Gábor's standing request, 2026-10-25)
-## WP2 recovery candidate — 2026-12-08 (INCOMPLETE)
+## WP2 recovery — focused technical gate GREEN, acceptance OPEN — 2026-12-09
+
+Verified candidate `2c26ab4d7686b1619c77a6c790b1e084a865d293` on isolated branch `openai/wp2-power-workspace-recovery`, draft PR #1. GitHub Actions run 48383954860: 185/185 unit, 20/20 validator, 58/58 assets, typecheck/build, 16/16 focused browser (12 WP1 + 4 WP2). Mars seed 508 with 12 discard kinds hit-testable across all eight viewport sizes, real salvage dispatch; Earth cancel/target and Neptune private peek verified. No engine/server/art changes. Original contract unavailable, full all-faction/Classic and online/zoom/independent visual and owner acceptance still open. Next: collect private opt-in WP2 screenshots and complete remaining acceptance scope. Timer changes remain separate. See provisional ledger.
+
+## WP2 recovery candidate — 2026-12-08 (historical, superseded)
 
 Recovered the WP1 recovery-pilot source at `79980df4f8f68725cd7a681e90eb0bfaafe56c22`. Implemented a provisional UI-only replacement workspace for Salvage Run, Kit Bash and Deep Sight, preserving the existing engine command payloads. Added SSR tests for launch eligibility, public discard filtering, target filtering and Deep Sight option. The original WP2 contract and saved deterministic reproduction were unavailable in the recovered tree; local dependency installation/cloning is blocked. No browser, replay, build or owner/visual acceptance is claimed. See `docs/ledgers/2026-12-08_WP2-recovery-provisional.md`. This is an isolated candidate branch, not a production release.
 

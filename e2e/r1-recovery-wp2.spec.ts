@@ -120,6 +120,13 @@ async function playStep(page: Page, step: Step) {
   await comparePublic(page, step.state);
 }
 
+// Opt-in local-only visual evidence. Never publish screenshots from CI.
+async function captureWp2(page: Page, name: string) {
+  if (process.env.WP2_CAPTURE === '1') {
+    await page.screenshot({path: 'e2e/.evidence/wp2-' + name + '.png'});
+  }
+}
+
 async function verifyHit(button: Locator) {
   await button.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
   await expect.poll(() => button.evaluate(el => {
@@ -176,7 +183,9 @@ test('WP2 Mars: 12-kind real discard pile, adjacent workspace, every option reac
     const h = await hand.boundingBox(), p = await page.locator('.lo-command-power-lane').boundingBox();
     expect(h && p && (h.x+h.width <= p.x+1 || h.y+h.height <= p.y+1)).toBeTruthy();
     await verifyHit(hand.locator('.hand-tile').first());
+    await captureWp2(page, 'mars-' + width + 'x' + height + '-hand');
     for (const button of await options.all()) await verifyHit(button);
+    await captureWp2(page, 'mars-' + width + 'x' + height + '-options-tail');
     await verifyHit(launcher);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     console.log('WP2 Mars viewport', width, height, 'all options hit-testable');
@@ -210,8 +219,10 @@ test('WP2 Earth: cancel is non-spending; target dispatch matches engine', async 
   const component = state.players[0].hand.find(k => k === 'coolant' || k === 'hull')!;
   const choice = page.locator('[data-power-option="' + component + '"]');
   await launch.click();
+  await captureWp2(page, 'earth-component');
   await choice.click();
   await expect(page.locator('[data-power-target="1"]')).toBeFocused();
+  await captureWp2(page, 'earth-target');
   await page.getByRole('button', { name: 'Cancel target selection' }).click();
   await expect(choice).toBeFocused();
   await launch.click();
@@ -238,6 +249,7 @@ test('WP2 Neptune: exact private snapshot and no surviving peek on other seat', 
   const peek = page.locator('.lo-scan[data-kind="deep_sight"]');
   await expect(peek).toBeVisible();
   expect(await peek.locator('.sc-card').evaluateAll(els => els.map(el => el.getAttribute('data-card')))).toEqual(state.deck.slice(0, 3));
+  await captureWp2(page, 'neptune-private-reveal');
   const result = applyCommand(state, { type: 'DEEP_SIGHT', player: 0 });
   if (!result.ok) throw new Error(result.error);
   await peek.locator('.sc-hide').click();
@@ -254,10 +266,12 @@ test('WP2 Mars: zero and one legal option', async ({page}) => {
   const {seed,state} = opening('rustborn');
   await start(page,seed,'Salvage Run');
   await expect(page.locator('[data-power-state="unavailable"]')).toContainText('No salvageable discard');
+  await captureWp2(page, 'mars-unavailable');
   const steps = settle(state,{type:'PLAY',player:0,cards:['scan']});
   expect(steps).not.toBeNull();
   for(const step of steps!) await playStep(page,step);
   await page.locator('[data-power-launch="rustborn"]').click();
   await expect(page.locator('[data-power-option]')).toHaveCount(1);
   await expect(page.locator('[data-power-option="scan"]')).toBeVisible();
+  await captureWp2(page, 'mars-single-option');
 });
